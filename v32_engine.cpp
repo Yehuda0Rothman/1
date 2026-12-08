@@ -1206,7 +1206,6 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
     for (std::size_t index = 0; index < moves.size(); ++index) {
         const Move move = moves[index];
         const auto undo = position.makeMove(move);
-        if (position.inCheck(position.side_ ^ 1)) { position.unmakeMove(move, undo); continue; }
         SearchHistoryContext childHistory{};
         const bool rootCapture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
         childHistory[0] = {move, static_cast<std::uint8_t>(position.board_[move.to]), rootInCheck, rootCapture};
