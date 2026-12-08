@@ -767,6 +767,10 @@ Move Position::parseUciMove(const std::string& text, const Position& position, b
 }
 
 int staticExchangeEvaluation(const Position& position, const Move& move) {
+    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT || move.from == move.to
+        || (move.promotion && (move.promotion < KNIGHT + 1 || move.promotion > QUEEN + 1)))
+        return 0;
+
     const int sideToMove = position.sideToMove();
     const int movingCode = position.pieceAt(move.from);
     if (!movingCode) return 0;
@@ -776,6 +780,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     int victimCode = position.pieceAt(move.to);
     if (move.flags & FLAG_EN_PASSANT) {
         captureSquare = move.to + (sideToMove == WHITE ? -8 : 8);
+        if (captureSquare < 0 || captureSquare >= BOARD_SQUARE_COUNT) return 0;
         victimCode = position.pieceAt(captureSquare);
     }
 
@@ -855,8 +860,15 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
 }
 
 std::string Position::moveToUci(const Move& move) {
+    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT || move.from == move.to)
+        throw std::invalid_argument("Invalid move squares");
     std::string out = squareName(move.from) + squareName(move.to);
-    if (move.promotion) out.push_back(PIECE_CHARS[move.promotion - 1]);
+    if (move.promotion) {
+        const int type = static_cast<int>(move.promotion) - 1;
+        if (type < KNIGHT || type > QUEEN)
+            throw std::invalid_argument("Invalid promotion piece in move");
+        out.push_back(PIECE_CHARS[type]);
+    }
     return out;
 }
 
