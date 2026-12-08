@@ -229,5 +229,84 @@ int main() {
     std::cout << "PASS public makeMove validates moves and preserves the internal fast path" << std::endl;
     std::cout << "PASS public unmakeMove rejects mismatched and stale undo tokens" << std::endl;
 
+    // A repeated board hash is not enough to identify the exact makeMove call:
+    // reversible moves can return to a prior position with a different history.
+    Position repeatedUndo;
+    bool repeatedParsed = false;
+    const Move knightMove = Position::parseUciMove("g1f3", repeatedUndo, &repeatedParsed);
+    if (!repeatedParsed) {
+        std::cerr << "FAIL repeated-undo setup could not parse g1f3" << std::endl;
+        return 1;
+    }
+    const Position::Undo firstKnightUndo = repeatedUndo.makeMove(knightMove);
+    const std::uint64_t firstKnightHash = repeatedUndo.hash();
+    repeatedUndo.unmakeMove(knightMove, firstKnightUndo);
+    const char* reversibleCycle[] = {"g1f3", "g8f6", "f3g1", "f6g8"};
+    for (const char* uci : reversibleCycle) {
+        bool ok = false;
+        const Move move = Position::parseUciMove(uci, repeatedUndo, &ok);
+        if (!ok) {
+            std::cerr << "FAIL repeated-undo cycle setup: " << uci << std::endl;
+            return 1;
+        }
+        (void)repeatedUndo.makeMove(move);
+    }
+    const Move repeatedKnight = Position::parseUciMove("g1f3", repeatedUndo, &repeatedParsed);
+    if (!repeatedParsed) {
+        std::cerr << "FAIL repeated-undo final move could not be parsed" << std::endl;
+        return 1;
+    }
+    const Position::Undo currentKnightUndo = repeatedUndo.makeMove(repeatedKnight);
+    const std::string repeatedBeforeFen = repeatedUndo.fen();
+    const std::uint64_t repeatedBeforeHash = repeatedUndo.hash();
+    const std::uint64_t repeatedBeforePawnHash = repeatedUndo.pawnHash();
+    const int repeatedBeforeCount = repeatedUndo.repetitionCount();
+    bool repeatedStaleRejected = false;
+    if (repeatedUndo.hash() != firstKnightHash) {
+        std::cerr << "FAIL repeated-undo test did not reproduce the original board hash" << std::endl;
+        return 1;
+    }
+    try {
+        repeatedUndo.unmakeMove(repeatedKnight, firstKnightUndo);
+    } catch (const std::invalid_argument&) {
+        repeatedStaleRejected = true;
+    }
+    if (!repeatedStaleRejected || repeatedUndo.fen() != repeatedBeforeFen
+        || repeatedUndo.hash() != repeatedBeforeHash
+        || repeatedUndo.pawnHash() != repeatedBeforePawnHash
+        || repeatedUndo.repetitionCount() != repeatedBeforeCount) {
+        std::cerr << "FAIL stale undo token was accepted after a repeated position" << std::endl;
+        return 1;
+    }
+    repeatedUndo.unmakeMove(repeatedKnight, currentKnightUndo);
+
+    // FEN counters are deliberately absent from the repetition hash, but an undo
+    // token must still belong to the exact Position instance and history branch.
+    Position originalCounters("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    Position laterCounters("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 10 15");
+    bool originalParsed = false, laterParsed = false;
+    const Move originalKnight = Position::parseUciMove("g1f3", originalCounters, &originalParsed);
+    const Move laterKnight = Position::parseUciMove("g1f3", laterCounters, &laterParsed);
+    const Position::Undo foreignUndo = originalCounters.makeMove(originalKnight);
+    (void)laterCounters.makeMove(laterKnight);
+    if (!originalParsed || !laterParsed || originalCounters.hash() != laterCounters.hash()) {
+        std::cerr << "FAIL cross-position undo setup did not produce matching repetition hashes" << std::endl;
+        return 1;
+    }
+    const std::string laterBeforeFen = laterCounters.fen();
+    const std::uint64_t laterBeforeHash = laterCounters.hash();
+    bool foreignUndoRejected = false;
+    try {
+        laterCounters.unmakeMove(laterKnight, foreignUndo);
+    } catch (const std::invalid_argument&) {
+        foreignUndoRejected = true;
+    }
+    if (!foreignUndoRejected || laterCounters.fen() != laterBeforeFen
+        || laterCounters.hash() != laterBeforeHash) {
+        std::cerr << "FAIL undo token from a different position was accepted" << std::endl;
+        return 1;
+    }
+    std::cout << "PASS undo tokens are bound to the exact position-state lineage" << std::endl;
+
     return 0;
 }
