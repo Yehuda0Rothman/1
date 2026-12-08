@@ -6,6 +6,8 @@ on:
     paths:
       - "tools/analyze_stockfish.py"
       - ".github/workflows/stockfish-depth15-analysis.yml"
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       analyze_match:
@@ -82,7 +84,7 @@ jobs:
           retention-days: 30
 
   cache-stockfish19:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'analysis/stockfish-depth15')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'analysis/stockfish-depth15') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
