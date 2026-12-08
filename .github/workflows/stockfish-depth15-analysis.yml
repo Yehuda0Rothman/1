@@ -1,0 +1,63 @@
+name: Stockfish depth-15 match analysis
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/analyze_stockfish.py"
+      - ".github/workflows/stockfish-depth15-analysis.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stockfish-depth15-analysis:
+    if: github.event.pull_request.head.ref == 'analysis/stockfish-depth15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install python-chess
+        run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
+
+      - name: Download the 40-game PGN artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 47995971434
+          name: v32-pawn-structure-match
+          path: match-artifact
+
+      - name: Download official Stockfish 19
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stockfish"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" \
+            https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
+          find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -exec chmod +x {} +
+          STOCKFISH="$(find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -perm /111 | head -n 1)"
+          test -n "$STOCKFISH"
+          echo "STOCKFISH=$STOCKFISH" >> "$GITHUB_ENV"
+          "$STOCKFISH" <<< "quit"
+
+      - name: Analyze every played position at depth 15
+        run: |
+          set -euo pipefail
+          python tools/analyze_stockfish.py \
+            --pgn match-artifact/pawn-structure-match.pgn \
+            --engine "$STOCKFISH" \
+            --depth 15 --threads 2 --hash 512 \
+            --output stockfish-depth15
+
+      - name: Upload Stockfish analysis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v32-stockfish-depth15-analysis
+          path: stockfish-depth15/
+          if-no-files-found: warn
+          retention-days: 30
