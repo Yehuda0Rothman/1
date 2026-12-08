@@ -32,6 +32,27 @@ void expectSee(const std::string& label, const std::string& fen,
 }
 
 int main() {
+    Position malformedInput;
+    const std::string malformedFen = malformedInput.fen();
+    const std::uint64_t malformedHash = malformedInput.hash();
+    const Move malformedMoves[] = {
+        Move{255, 1, 0, 0},
+        Move{1, 64, 0, 0},
+        Move{1, 18, 255, 0},
+        Move{1, 0, 0, 2},
+    };
+    for (const Move& move : malformedMoves) {
+        if (staticExchangeEvaluation(malformedInput, move) != 0) {
+            std::cerr << "FAIL SEE did not safely reject malformed move input\\n";
+            return 1;
+        }
+    }
+    if (malformedInput.fen() != malformedFen || malformedInput.hash() != malformedHash) {
+        std::cerr << "FAIL malformed SEE input changed the position\\n";
+        return 1;
+    }
+    std::cout << "PASS SEE safely rejects malformed external moves\\n";
+
     expectSee("undefended queen", "7k/8/8/8/4q3/8/8/4R1K1 w - - 0 1", "e1e4", 950);
     expectSee("rook loses to rook recapture", "k3r3/8/8/8/4p3/8/8/4R1K1 w - - 0 1", "e1e4", -400);
     expectSee("pawn wins queen despite pawn recapture", "7k/8/8/3p4/4q3/3P4/8/6K1 w - - 0 1", "d3e4", 850);
