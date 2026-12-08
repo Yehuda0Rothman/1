@@ -19,13 +19,11 @@ int asInt(const std::string& value, int fallback = 0) {
 }
 
 void printUciScore(int score) {
-    if (score > MATE_SCORE - MAX_PLY) {
-        const int plies = MATE_SCORE - score;
-        const int moves = (plies + 1) / 2;
-        std::cout << "score mate " << moves;
-    } else if (score < -MATE_SCORE + MAX_PLY) {
-        const int plies = MATE_SCORE + score;
-        const int moves = -((plies + 1) / 2);
+    const int magnitude = score < 0 ? -score : score;
+    if (magnitude > MATE_SCORE - MAX_PLY) {
+        const int plies = MATE_SCORE - magnitude;
+        const int sign = score < 0 ? -1 : 1;
+        const int moves = sign * ((plies + 1) / 2);
         std::cout << "score mate " << moves;
     } else {
         std::cout << "score cp " << score;
