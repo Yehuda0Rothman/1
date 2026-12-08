@@ -1162,7 +1162,6 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
 
 void Engine::orderMoves(const Position& position, std::vector<Move>& moves, const Move& ttMove,
                         const SearchHistoryContext& previous, int ply) {
-    preparePawnHistory(position);
     struct ScoredMove { int score; std::size_t order; Move move; };
     // A stack buffer avoids one heap allocation in each search node.
     std::array<ScoredMove, 256> scored{};
