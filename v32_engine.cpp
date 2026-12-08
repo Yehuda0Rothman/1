@@ -868,7 +868,11 @@ Engine::Engine(std::size_t hashMegabytes)
 }
 
 void Engine::setHashSize(std::size_t hashMegabytes) {
-    const std::size_t bytes = std::max<std::size_t>(1, hashMegabytes) * 1024 * 1024;
+    constexpr std::size_t BYTES_PER_MEGABYTE = 1024 * 1024;
+    if (hashMegabytes > std::numeric_limits<std::size_t>::max() / BYTES_PER_MEGABYTE)
+        throw std::overflow_error("Hash size in megabytes overflows size_t");
+
+    const std::size_t bytes = std::max<std::size_t>(1, hashMegabytes) * BYTES_PER_MEGABYTE;
     const std::size_t requested = std::max<std::size_t>(1024, bytes / sizeof(TTEntry));
     const std::size_t count = std::bit_floor(requested);
     tt_.assign(count, TTEntry{});

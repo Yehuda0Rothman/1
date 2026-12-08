@@ -1,6 +1,7 @@
 #include "v32_engine.hpp"
 
 #include <iostream>
+#include <limits>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
@@ -9,6 +10,18 @@ using namespace v32;
 
 int main() {
     Engine engine(16);
+    bool oversizedHashRejected = false;
+    try {
+        engine.setHashSize(std::numeric_limits<std::size_t>::max());
+    } catch (const std::overflow_error&) {
+        oversizedHashRejected = true;
+    }
+    if (!oversizedHashRejected) {
+        std::cerr << "FAIL oversized hash size was not rejected\n";
+        return 1;
+    }
+    std::cout << "PASS oversized hash size rejection\n";
+
     Position start;
     SearchLimits limits;
     limits.depth = 7;
