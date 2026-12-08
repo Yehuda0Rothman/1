@@ -40,3 +40,45 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
           cmake --build build-sanitized --parallel 2
           ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-sanitized --output-on-failure
+
+  pawn-structure-match:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'strength/pawn-structure-evaluation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install match dependency
+        run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
+
+      - name: Build baseline and candidate
+        run: |
+          set -euo pipefail
+          BASELINE_REF=6c0f0d0ca320ffe7f136789d3e3facfcc35e4de9
+          git fetch --no-tags origin "$BASELINE_REF"
+          git worktree add --detach ../v32-baseline FETCH_HEAD
+          cmake -S ../v32-baseline -B ../v32-baseline/build -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=OFF
+          cmake --build ../v32-baseline/build --parallel 2
+          cmake -S . -B build-candidate -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=OFF
+          cmake --build build-candidate --parallel 2
+
+      - name: Play 40 paired-color games
+        run: |
+          python tools/run_match.py \
+            --engine-a build-candidate/v32-engine \
+            --engine-b ../v32-baseline/build/v32-engine \
+            --name-a "V32 pawn-structure" \
+            --name-b "V32 baseline" \
+            --opening-limit 20 --movetime-ms 250 --max-plies 240 \
+            --output-prefix artifacts/pawn-structure-match
+
+      - name: Upload PGN and CSV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v32-pawn-structure-match
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
