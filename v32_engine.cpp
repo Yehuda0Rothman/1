@@ -12,7 +12,7 @@
 namespace v32 {
 namespace {
 
-constexpr std::array<int, 6> VALUE{100, 320, 335, 500, 950, 0};
+constexpr std::array<int, PIECE_TYPE_COUNT> VALUE{100, 320, 335, 500, 950, 0};
 constexpr std::uint8_t FLAG_CAPTURE = 1;
 constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
@@ -25,11 +25,11 @@ constexpr std::array<int, 4> BISHOP_DF{-1, 1, -1, 1};
 constexpr std::array<int, 4> BISHOP_DR{-1, -1, 1, 1};
 constexpr std::array<int, 4> ROOK_DF{-1, 1, 0, 0};
 constexpr std::array<int, 4> ROOK_DR{0, 0, -1, 1};
-constexpr std::array<char, 6> PIECE_CHARS{'p', 'n', 'b', 'r', 'q', 'k'};
+constexpr std::array<char, PIECE_TYPE_COUNT> PIECE_CHARS{'p', 'n', 'b', 'r', 'q', 'k'};
 constexpr std::string_view START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 struct ZobristKeys {
-    std::uint64_t piece[12][64]{};
+    std::uint64_t piece[PIECE_CODE_COUNT][64]{};
     std::uint64_t pawn[2][64]{};
     std::uint64_t side = 0;
     std::uint64_t castle[16]{};
@@ -58,17 +58,17 @@ const ZobristKeys Z{};
 inline Bitboard bit(int square) { return 1ULL << square; }
 inline int fileOf(int square) { return square & 7; }
 inline int rankOf(int square) { return square >> 3; }
-inline int pieceCode(int side, int type) { return side * 6 + type + 1; }
-inline int codeSide(int code) { return (code - 1) / 6; }
-inline int codeType(int code) { return (code - 1) % 6; }
-inline bool isValidPieceCode(int code) { return code >= 1 && code <= 12; }
+inline int pieceCode(int side, int type) { return side * PIECE_TYPE_COUNT + type + 1; }
+inline int codeSide(int code) { return (code - 1) / PIECE_TYPE_COUNT; }
+inline int codeType(int code) { return (code - 1) % PIECE_TYPE_COUNT; }
+inline bool isValidPieceCode(int code) { return code >= 1 && code <= PIECE_CODE_COUNT; }
 inline std::size_t pieceMoveHistoryIndex(int pieceCode, int target) {
     return static_cast<std::size_t>(pieceCode - 1) * 64 + static_cast<std::size_t>(target);
 }
 inline std::size_t continuationHistoryIndex(int previousPiece, int previousTo,
                                             int movingPiece, int target) {
     return ((static_cast<std::size_t>(previousPiece - 1) * 64
-           + static_cast<std::size_t>(previousTo)) * 12
+           + static_cast<std::size_t>(previousTo)) * PIECE_CODE_COUNT
            + static_cast<std::size_t>(movingPiece - 1)) * 64
            + static_cast<std::size_t>(target);
 }
@@ -664,7 +664,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     if (!victimCode) return promotionGain;
 
     // SEE copies only the compact piece bitboards; the real position is never modified.
-    auto pieces = std::array<std::array<Bitboard, 6>, 2>{};
+    auto pieces = std::array<std::array<Bitboard, PIECE_TYPE_COUNT>, 2>{};
     for (int side = WHITE; side <= BLACK; ++side)
         for (int type = PAWN; type <= KING; ++type)
             pieces[side][type] = position.pieces(side, type);
