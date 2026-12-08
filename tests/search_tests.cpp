@@ -30,7 +30,7 @@ int main() {
     const int stalemateAtLimit = EngineTestAccess::scoreAtPlyLimit(engine, maximumPlyStalemate, MAX_PLY - 1);
     if (mateAtLimit != -MATE_SCORE + MAX_PLY - 1 || stalemateAtLimit != 0) {
         std::cerr << "FAIL maximum-ply terminal scoring: mate=" << mateAtLimit
-                  << " stalemate=" << stalemateAtLimit << '\\n';
+                  << " stalemate=" << stalemateAtLimit << '\n';
         return 1;
     }
     std::cout << "PASS mate and stalemate scoring at maximum search ply\n";
