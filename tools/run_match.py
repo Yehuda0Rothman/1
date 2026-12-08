@@ -132,6 +132,14 @@ def opening_position(name: str, moves: list[str]) -> chess.Board:
     return board
 
 
+def result_at_ply_limit(board: chess.Board) -> tuple[str, str]:
+    """Use the final board outcome before adjudicating a max-plies draw."""
+    outcome = board.outcome(claim_draw=True)
+    if outcome is not None:
+        return outcome.result(), outcome.termination.name
+    return "1/2-1/2", "max_plies"
+
+
 def play(args) -> dict:
     prefix = Path(args.output_prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -196,7 +204,7 @@ def play(args) -> dict:
                     board.push(move)
                     node = node.add_variation(move)
                 else:
-                    result = "1/2-1/2"
+                    result, termination = result_at_ply_limit(board)
 
                 game.headers["Result"] = result
                 game.headers["Termination"] = termination

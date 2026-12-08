@@ -24,6 +24,7 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check "python-chess==1.999"
           python tools/run_match.py --help > /dev/null
+          python -m unittest discover -s tools -p 'test_*.py'
 
       - name: Build and test Release
         run: |
