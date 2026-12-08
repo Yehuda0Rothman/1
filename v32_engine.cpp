@@ -1245,7 +1245,10 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     const bool check = position.inCheck(position.side_);
     int drawOrMateScore;
     if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
-    if (ply >= MAX_PLY - 1) return evaluate(position);
+    if (ply >= MAX_PLY - 1) {
+        if (!hasLegalMove(position)) return check ? -MATE_SCORE + ply : 0;
+        return evaluate(position);
+    }
     // Allow one check extension in a consecutive checking sequence, then reset after a quiet node.
     int childExtensionBudget = check ? checkExtensionBudget : 1;
     if (check && depth > 0 && childExtensionBudget > 0) {
