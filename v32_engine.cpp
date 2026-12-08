@@ -320,7 +320,9 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     std::istringstream input(fenText);
     std::string placement, active, castling, ep, half, full;
     if (!(input >> placement >> active >> castling >> ep >> half >> full))
-        return fail("FEN must contain six fields");
+        return fail("FEN must contain exactly six fields");
+    std::string extra;
+    if (input >> extra) return fail("FEN must contain exactly six fields");
 
     int rank = 7, file = 0;
     for (char c : placement) {
