@@ -64,7 +64,7 @@ jobs:
             --name-a "V32 baseline" \
             --name-b "V32 candidate" \
             --hash-mb 64 \
-            --movetime-ms 250 \
+            --nodes-per-move 50000 \
             --max-plies 240 \
             --opening-limit 20 \
             --output-prefix results/v32-strength-match
