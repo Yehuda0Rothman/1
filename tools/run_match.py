@@ -173,7 +173,7 @@ def play(args) -> dict:
                     node = node.add_variation(move)
                     pgn_board.push(move)
 
-                result = None
+                result: str
                 termination = "max_plies"
                 for _ in range(args.max_plies):
                     outcome = board.outcome(claim_draw=True)
@@ -198,10 +198,6 @@ def play(args) -> dict:
                 else:
                     result = "1/2-1/2"
 
-                if result is None:
-                    outcome = board.outcome(claim_draw=True)
-                    result = outcome.result() if outcome else "1/2-1/2"
-                    termination = outcome.termination.name if outcome else "max_plies"
                 game.headers["Result"] = result
                 game.headers["Termination"] = termination
 
