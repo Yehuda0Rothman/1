@@ -1263,7 +1263,16 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
             score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1,
                              ply + 1, false, 0, SearchHistoryContext{});
         }
-        if (score >= beta) return beta;
+        if (score >= beta) {
+            // At deeper nodes, verify a null-move cutoff with a reduced search of the real position.
+            // This catches many zugzwang and shallow-horizon false cutoffs.
+            if (depth >= 9) {
+                const int verificationScore = negamax(position, depth - reduction, beta - 1, beta,
+                                                      ply, false, childExtensionBudget, previous);
+                if (verificationScore < beta) continue;
+            }
+            return beta;
+        }
     }
 
     auto moves = position.pseudoMoves(false);
