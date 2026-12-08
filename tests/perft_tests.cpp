@@ -314,14 +314,14 @@ int main() {
     expectInvalidEpFen("4k3/8/4N3/4p3/8/8/8/4K3 w - e6 0 1", "occupied target square");
     expectInvalidEpFen("4k3/4N3/8/4p3/8/8/8/4K3 w - e6 0 1", "occupied pawn origin");
     expectInvalidEpFen("4k3/8/8/4P3/8/8/8/4K3 b - e4 0 1", "wrong target rank for Black");
-    expectInvalidEpFen("4k3/8/8/4p3/8/8/8/4K3 w - 44 0 1", "adjacent empty-square counts");
+    expectInvalidEpFen("4k3/8/8/8/8/8/8/K34 w - - 0 1", "adjacent empty-square counts in placement");
 
     Position validEpWithoutCapturer("4k3/8/8/4p3/8/8/8/4K3 w - e6 0 1");
     if (validEpWithoutCapturer.fen() != "4k3/8/8/4p3/8/8/8/4K3 w - e6 0 1") {
-        std::cerr << "FAIL valid en-passant target without adjacent capturer was rejected\\n";
+        std::cerr << "FAIL valid en-passant target without adjacent capturer was rejected\n";
         return 1;
     }
-    std::cout << "PASS en-passant FEN validates double-pawn state\\n";
+    std::cout << "PASS en-passant FEN validates double-pawn state\n";
     std::cout << "PASS en-passant hashing respects actual legal captures\n";
     return 0;
 }
