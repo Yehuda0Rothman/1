@@ -93,6 +93,15 @@ int main() {
         return 1;
     }
     std::cout << "PASS FEN field count validation\n";
+
+    Position partialFen;
+    if (partialFen.setFen("4k3/8/8/8/8/8/8/4K3 w invalid - 0 1", &fenError)
+        || partialFen.occupied() != 0 || partialFen.hash() != 0
+        || partialFen.pawnHash() != 0 || fenError.empty()) {
+        std::cerr << "FAIL FEN parser left partial state after an error\n";
+        return 1;
+    }
+    std::cout << "PASS FEN error clears partial board and hash state\n";
     const auto pawnHashBefore = position.pawnHash();
     const auto undo = position.makeMove(e2e4);
     if (position.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {

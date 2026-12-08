@@ -313,7 +313,8 @@ void Position::toggleEnPassantHash() {
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
     clear();
-    const auto fail = [error](const char* message) {
+    const auto fail = [this, error](const char* message) {
+        clear();
         if (error) *error = message;
         return false;
     };
