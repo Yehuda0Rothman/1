@@ -29,7 +29,7 @@ jobs:
   test-analyzer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install python-chess
         run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
       - name: Test analyzer
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install python-chess
         run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
       - name: Download match PGN
@@ -79,7 +79,7 @@ jobs:
           python tools/analyze_stockfish.py --pgn match-artifact/pawn-structure-match.pgn --engine "$STOCKFISH" --depth 15 --threads 2 --hash 512 --review-depth 20 --review-top 30 --output stockfish-depth15
       - name: Upload Stockfish analysis
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: v32-stockfish-depth15-analysis-fixed
           path: stockfish-depth15/
