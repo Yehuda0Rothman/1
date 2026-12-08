@@ -383,13 +383,16 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     castling_ = 0;
     if (castling != "-") {
         for (char c : castling) {
+            int right = 0;
             switch (c) {
-                case 'K': castling_ |= 1; break;
-                case 'Q': castling_ |= 2; break;
-                case 'k': castling_ |= 4; break;
-                case 'q': castling_ |= 8; break;
+                case 'K': right = 1; break;
+                case 'Q': right = 2; break;
+                case 'k': right = 4; break;
+                case 'q': right = 8; break;
                 default: return fail("Invalid castling field in FEN");
             }
+            if (castling_ & right) return fail("Duplicate castling right in FEN");
+            castling_ |= right;
         }
     }
     epSquare_ = ep == "-" ? NO_SQUARE : parseSquare(ep);
