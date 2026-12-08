@@ -662,6 +662,9 @@ void Position::unmakeMoveUnchecked(const Move& move, const Undo& undo) {
 }
 
 void Position::makeNullMove(Undo& undo) {
+    if (nullMoveDepth_ == std::numeric_limits<std::uint8_t>::max())
+        throw std::overflow_error("Null-move nesting limit exceeded");
+
     undo.oldEpSquare = epSquare_;
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
@@ -671,9 +674,15 @@ void Position::makeNullMove(Undo& undo) {
     ++nullMoveDepth_;
     side_ ^= 1;
     hash_ ^= Z.side;
+    undo.newHash = hash_;
 }
 
 void Position::unmakeNullMove(const Undo& undo) {
+    if (nullMoveDepth_ == 0
+        || static_cast<unsigned int>(nullMoveDepth_) != static_cast<unsigned int>(undo.oldNullMoveDepth) + 1
+        || hash_ != undo.newHash) {
+        throw std::invalid_argument("Undo does not match the active null move");
+    }
     side_ ^= 1;
     epSquare_ = undo.oldEpSquare;
     hash_ = undo.oldHash;
