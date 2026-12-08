@@ -1,5 +1,6 @@
 #include "v32_engine.hpp"
 
+#include <array>
 #include <iostream>
 #include <limits>
 #include <cstdlib>
