@@ -859,6 +859,8 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
 }
 
 std::string Position::moveToUci(const Move& move) {
+    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT || move.from == move.to)
+        throw std::invalid_argument("Invalid move squares");
     std::string out = squareName(move.from) + squareName(move.to);
     if (move.promotion) {
         const int type = static_cast<int>(move.promotion) - 1;
