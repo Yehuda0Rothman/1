@@ -7,9 +7,8 @@
 
 using namespace v32;
 
-void expectPerft(const std::string& name, const std::string& fen, int depth, std::uint64_t expected) {
+void expectPerft(Engine& engine, const std::string& name, const std::string& fen, int depth, std::uint64_t expected) {
     Position position(fen);
-    Engine engine(1);
     const std::string beforeFen = position.fen();
     const std::uint64_t beforeHash = position.hash();
     const std::uint64_t beforePawnHash = position.pawnHash();
@@ -34,19 +33,20 @@ int main() {
     const std::string position5 = "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8";
     const std::string position6 = "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10";
 
-    expectPerft("start position", start, 1, 20);
-    expectPerft("start position", start, 2, 400);
-    expectPerft("start position", start, 3, 8902);
-    expectPerft("start position", start, 4, 197281);
-    expectPerft("start position", start, 5, 4865609);
-    expectPerft("Kiwipete", kiwipete, 1, 48);
-    expectPerft("Kiwipete", kiwipete, 2, 2039);
-    expectPerft("Kiwipete", kiwipete, 3, 97862);
-    expectPerft("Kiwipete", kiwipete, 4, 4085603);
-    expectPerft("position 3", position3, 4, 43238);
-    expectPerft("position 4", position4, 3, 9467);
-    expectPerft("position 5", position5, 3, 62379);
-    expectPerft("position 6", position6, 3, 89890);
+    Engine engine(1);
+    expectPerft(engine, "start position", start, 1, 20);
+    expectPerft(engine, "start position", start, 2, 400);
+    expectPerft(engine, "start position", start, 3, 8902);
+    expectPerft(engine, "start position", start, 4, 197281);
+    expectPerft(engine, "start position", start, 5, 4865609);
+    expectPerft(engine, "Kiwipete", kiwipete, 1, 48);
+    expectPerft(engine, "Kiwipete", kiwipete, 2, 2039);
+    expectPerft(engine, "Kiwipete", kiwipete, 3, 97862);
+    expectPerft(engine, "Kiwipete", kiwipete, 4, 4085603);
+    expectPerft(engine, "position 3", position3, 4, 43238);
+    expectPerft(engine, "position 4", position4, 3, 9467);
+    expectPerft(engine, "position 5", position5, 3, 62379);
+    expectPerft(engine, "position 6", position6, 3, 89890);
 
     Position position(start);
     const auto startHash = position.hash();
@@ -110,21 +110,15 @@ int main() {
     // Repetition inside a speculative search line: makeMove records every node on
     // the current branch, and unmakeMove must remove it before another branch.
     Position repetition(start);
-    struct HistoryMove { Move move; Position::Undo undo; };
-    std::vector<HistoryMove> actualLine;
-    std::vector<HistoryMove> speculativeLine;
-    auto playForHistory = [](Position& pos, const char* uci, std::vector<HistoryMove>& line) {
+    struct MoveUndo { Move move; Position::Undo undo; };
+    std::vector<MoveUndo> actualLine;
+    std::vector<MoveUndo> speculativeLine;
+    auto playForHistory = [](Position& pos, const char* uci, std::vector<MoveUndo>& line) {
         bool parsed = false;
-        const Move wanted = Position::parseUciMove(uci, pos, &parsed);
-        if (!parsed) return false;
-        const auto legal = pos.legalMoves();
-        for (const Move& move : legal) {
-            if (move == wanted) {
-                line.push_back({move, pos.makeMove(move)});
-                return true;
-            }
-        }
-        return false;
+        const Move move = Position::parseUciMove(uci, pos, &parsed);
+        if (!parsed || !pos.isLegalMove(move)) return false;
+        line.push_back({move, pos.makeMove(move)});
+        return true;
     };
     const char* knightCycle[] = {"g1f3", "g8f6", "f3g1", "f6g8"};
     for (const char* uci : knightCycle) {
@@ -149,7 +143,7 @@ int main() {
         std::cerr << "FAIL null move changed real-game draw state\\n";
         return 1;
     }
-    std::vector<HistoryMove> nullBranch;
+    std::vector<MoveUndo> nullBranch;
     if (!playForHistory(repetition, "e7e5", nullBranch) || repetition.repetitionCount() != 0) {
         std::cerr << "FAIL repetition was counted inside a null-move search branch\\n";
         return 1;
@@ -190,8 +184,8 @@ int main() {
     std::cout << "PASS threefold repetition in speculative line and history rollback\\n";
 
     Position walk(start);
-    struct PlayedMove { Move move; Position::Undo undo; };
-    std::vector<PlayedMove> played;
+    struct MoveUndo { Move move; Position::Undo undo; };
+    std::vector<MoveUndo> played;
     std::uint64_t randomState = 0x4d595df4d0f33173ULL;
     for (int ply = 0; ply < 120; ++ply) {
         auto legal = walk.legalMoves();
