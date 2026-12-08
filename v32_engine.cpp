@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -606,8 +607,8 @@ Position::Undo Position::makeMoveUnchecked(const Move& move) {
 
     if (move.flags & FLAG_DOUBLE_PAWN) epSquare_ = (from + to) / 2;
     if (codeType(undo.movedPiece) == PAWN || undo.capturedPiece) halfmove_ = 0;
-    else ++halfmove_;
-    if (side_ == BLACK) ++fullmove_;
+    else if (halfmove_ < std::numeric_limits<int>::max()) ++halfmove_;
+    if (side_ == BLACK && fullmove_ < std::numeric_limits<int>::max()) ++fullmove_;
 
     side_ ^= 1;
     hash_ ^= Z.side;
