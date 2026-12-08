@@ -35,8 +35,8 @@ jobs:
       - name: Download match PGN
         uses: actions/download-artifact@v4
         with:
-          github-token: ${{{ github.token }}
-          repository: ${{{ github.repository }}
+          github-token: ${{ github.token }
+          repository: ${{ github.repository }
           run-id: 47995971434
           name: v32-pawn-structure-match
           path: match-artifact
@@ -44,14 +44,14 @@ jobs:
         id: stockfish-cache
         uses: actions/cache@v4
         with:
-          path: ${{{ runner.temp }}/stockfish
+          path: ${{ runner.temp }/stockfish
           key: stockfish-19-linux-x86-64-sf_19-v1
       - name: Download official Stockfish 19
         if: steps.stockfish-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/stockfish"
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz"             https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
           tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
       - name: Configure Stockfish executable
         run: |
@@ -64,7 +64,7 @@ jobs:
       - name: Analyze positions and review major losses
         run: |
           set -euo pipefail
-          python tools/analyze_stockfish.py             --pgn match-artifact/pawn-structure-match.pgn             --engine "$STOCKFISH"             --depth 15 --threads 2 --hash 512             --review-depth 20 --review-top 30             --output stockfish-depth15
+          python tools/analyze_stockfish.py --pgn match-artifact/pawn-structure-match.pgn --engine "$STOCKFISH" --depth 15 --threads 2 --hash 512 --review-depth 20 --review-top 30 --output stockfish-depth15
       - name: Upload Stockfish analysis
         if: always()
         uses: actions/upload-artifact@v4
@@ -83,14 +83,14 @@ jobs:
         id: stockfish-cache
         uses: actions/cache@v4
         with:
-          path: ${{{ runner.temp }}/stockfish
+          path: ${{ runner.temp }/stockfish
           key: stockfish-19-linux-x86-64-sf_19-v1
       - name: Download Stockfish 19 only on cache miss
         if: steps.stockfish-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/stockfish"
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz"             https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
           tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
       - name: Verify cached Stockfish executable
         run: |
