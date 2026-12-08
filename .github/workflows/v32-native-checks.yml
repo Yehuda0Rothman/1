@@ -3,7 +3,11 @@ name: V32 native build and tests
 on:
   push:
     branches:
-      - cleanup/code-simplification
+      - main
+      - improve/repetition-and-draw-correctness
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
