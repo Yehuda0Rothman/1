@@ -1100,18 +1100,23 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
         if (best >= beta) return hasLegalMove(position) ? beta : 0;
         if (best > alpha) alpha = best;
     }
-    auto moves = position.pseudoMoves(!check);
+    // At shallow quiescence plies, include quiet checks as tactical continuations.
+    // Once the side is in check, all evasions are searched regardless of this quiet-check horizon.
+    const bool includeQuietChecks = !check && qPly < 2;
+    auto moves = position.pseudoMoves(!check && !includeQuietChecks);
     orderMoves(position, moves, Move{}, SearchHistoryContext{}, ply);
     int legalCount = 0;
     for (const Move& move : moves) {
-        const int see = (!check && !move.promotion)
+        const bool capture = (move.flags & FLAG_CAPTURE) != 0;
+        const int see = (!check && capture && !move.promotion)
             ? staticExchangeEvaluation(position, move) : 0;
         int score;
         {
             MoveGuard guard(position, move);
             if (position.inCheck(position.side_ ^ 1)) continue;
-            ++legalCount;
             const bool givesCheck = position.inCheck(position.side_);
+            if (!check && !capture && !move.promotion && !givesCheck) continue;
+            ++legalCount;
             // Conservative SEE pruning: keep promotions and checking captures even when SEE is negative.
             if (!check && !move.promotion && !givesCheck && see < -80 - 16 * qPly) continue;
             score = -quiescence(position, -beta, -alpha, ply + 1, qPly + 1);
