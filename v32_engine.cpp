@@ -208,8 +208,13 @@ private:
 };
 
 bool hasLegalMove(Position& position) {
-    for (const Move& move : position.pseudoMoves(false))
-        if (position.isLegalMove(move)) return true;
+    const int movingSide = position.sideToMove();
+    // These moves already come from pseudoMoves(), so avoid regenerating the list
+    // inside the public input validator during search.
+    for (const Move& move : position.pseudoMoves(false)) {
+        MoveGuard guard(position, move);
+        if (!position.inCheck(movingSide)) return true;
+    }
     return false;
 }
 
@@ -620,14 +625,28 @@ void Position::unmakeNullMove(const Undo& undo) {
 
 std::vector<Move> Position::legalMoves() {
     auto moves = pseudoMoves(false);
-    moves.erase(std::remove_if(moves.begin(), moves.end(),
-        [this](const Move& move) { return !isLegalMove(move); }), moves.end());
+    const int movingSide = side_;
+    moves.erase(std::remove_if(moves.begin(), moves.end(), [this, movingSide](const Move& move) {
+        // The candidate is already generated internally; do not call the
+        // public input validator, which intentionally checks external moves.
+        MoveGuard guard(*this, move);
+        return inCheck(movingSide);
+    }), moves.end());
     return moves;
 }
 
 bool Position::isLegalMove(const Move& move) {
+    // Move is public input: first find the generated pseudo-legal move so
+    // arbitrary square indexes or forged flags never reach makeMove().
+    const auto candidates = pseudoMoves(false);
+    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
+        return candidate.from == move.from && candidate.to == move.to
+            && candidate.promotion == move.promotion;
+    });
+    if (found == candidates.end()) return false;
+
     const int movingSide = side_;
-    MoveGuard guard(*this, move);
+    MoveGuard guard(*this, *found);
     return !inCheck(movingSide);
 }
 
