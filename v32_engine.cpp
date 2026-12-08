@@ -234,14 +234,18 @@ void Position::clear() {
     nullMoveDepth_ = 0;
 }
 
+void Position::togglePieceHash(int square, int code) {
+    hash_ ^= Z.piece[code - 1][square];
+    if (codeType(code) == PAWN) pawnHash_ ^= Z.pawn[codeSide(code)][square];
+}
+
 
 void Position::addPiece(int square, int code) {
     board_[square] = code;
     const int side = codeSide(code), type = codeType(code);
     pieces_[side][type] |= bit(square);
     occupancy_[side] |= bit(square);
-    hash_ ^= Z.piece[code - 1][square];
-    if (type == PAWN) pawnHash_ ^= Z.pawn[side][square];
+    togglePieceHash(square, code);
     if (type == KING) kingSquare_[side] = square;
 }
 
@@ -251,8 +255,7 @@ void Position::removePiece(int square) {
     const int side = codeSide(code), type = codeType(code);
     pieces_[side][type] &= ~bit(square);
     occupancy_[side] &= ~bit(square);
-    hash_ ^= Z.piece[code - 1][square];
-    if (type == PAWN) pawnHash_ ^= Z.pawn[side][square];
+    togglePieceHash(square, code);
     board_[square] = 0;
 }
 
@@ -269,8 +272,7 @@ void Position::recomputeHash() {
     for (int square = 0; square < 64; ++square) {
         const int code = board_[square];
         if (!code) continue;
-        hash_ ^= Z.piece[code - 1][square];
-        if (codeType(code) == PAWN) pawnHash_ ^= Z.pawn[codeSide(code)][square];
+        togglePieceHash(square, code);
     }
     toggleEnPassantHash();
 }
