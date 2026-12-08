@@ -123,6 +123,7 @@ class UciEngine:
                     self.process.wait(timeout=2)
                 except Exception:
                     self.process.kill()
+                    self.process.wait()
 
 
 def opening_position(name: str, moves: list[str]) -> chess.Board:
