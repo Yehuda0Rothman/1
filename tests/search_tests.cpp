@@ -9,8 +9,32 @@
 
 using namespace v32;
 
+namespace v32 {
+struct EngineTestAccess {
+    static int scoreAtPlyLimit(Engine& engine, Position& position, int ply) {
+        Engine::SearchHistoryContext previous{};
+        return engine.negamax(position, 1, -INF_SCORE, INF_SCORE, ply, false, 0, previous);
+    }
+};
+} // namespace v32
+
 int main() {
     Engine engine(16);
+    Position maximumPlyMate("7k/6Qp/5K2/8/8/8/8/8 b - - 1 1");
+    Position maximumPlyStalemate("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
+    if (!maximumPlyMate.inCheck(BLACK) || !maximumPlyMate.legalMoves().empty()
+        || maximumPlyStalemate.inCheck(BLACK) || !maximumPlyStalemate.legalMoves().empty()) {
+        std::cerr << "FAIL maximum-ply terminal test positions are not mate and stalemate\n";
+        return 1;
+    }
+    const int mateAtLimit = EngineTestAccess::scoreAtPlyLimit(engine, maximumPlyMate, MAX_PLY - 1);
+    const int stalemateAtLimit = EngineTestAccess::scoreAtPlyLimit(engine, maximumPlyStalemate, MAX_PLY - 1);
+    if (mateAtLimit != -MATE_SCORE + MAX_PLY - 1 || stalemateAtLimit != 0) {
+        std::cerr << "FAIL maximum-ply terminal scoring: mate=" << mateAtLimit
+                  << " stalemate=" << stalemateAtLimit << '\n';
+        return 1;
+    }
+    std::cout << "PASS mate and stalemate scoring at maximum search ply\n";
     Engine warmedEngine(16);
     Engine freshEngine(16);
     SearchLimits warmupLimits;
