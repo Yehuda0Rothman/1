@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import re
-import select
 import statistics
 import subprocess
 import sys
+import threading
+from queue import Empty, Queue
 from pathlib import Path
 
 POSITIONS = [
@@ -24,14 +25,14 @@ INFO = re.compile(
 )
 
 
-def read_line(process: subprocess.Popen[str], timeout: float = 180.0) -> str:
-    ready, _, _ = select.select([process.stdout], [], [], timeout)
-    if not ready:
-        raise TimeoutError("Timed out waiting for the engine")
-    line = process.stdout.readline()
-    if not line:
-        raise RuntimeError(f"Engine exited unexpectedly (code {process.poll()})")
-    return line.rstrip("\r\n")
+def read_line(lines: Queue[str | None], timeout: float = 180.0) -> str:
+    try:
+        line = lines.get(timeout=timeout)
+    except Empty as error:
+        raise TimeoutError("Timed out waiting for the engine") from error
+    if line is None:
+        raise RuntimeError("Engine closed its output unexpectedly")
+    return line
 
 
 def run_search(engine: Path, fen: str, node_limit: int) -> dict[str, int | str]:
@@ -44,14 +45,22 @@ def run_search(engine: Path, fen: str, node_limit: int) -> dict[str, int | str]:
         bufsize=1,
     )
     try:
-        assert process.stdin is not None
+        assert process.stdin is not None and process.stdout is not None
+        lines: Queue[str | None] = Queue()
+
+        def collect_output() -> None:
+            for output_line in process.stdout:
+                lines.put(output_line.rstrip("\r\n"))
+            lines.put(None)
+
+        threading.Thread(target=collect_output, daemon=True).start()
         process.stdin.write("uci\n")
         process.stdin.flush()
-        while read_line(process) != "uciok":
+        while read_line(lines) != "uciok":
             pass
         process.stdin.write("isready\n")
         process.stdin.flush()
-        while read_line(process) != "readyok":
+        while read_line(lines) != "readyok":
             pass
 
         process.stdin.write(f"position fen {fen}\ngo nodes {node_limit}\n")
@@ -59,7 +68,7 @@ def run_search(engine: Path, fen: str, node_limit: int) -> dict[str, int | str]:
         info: dict[str, int | str] | None = None
         best_move = ""
         while True:
-            line = read_line(process)
+            line = read_line(lines)
             match = INFO.search(line)
             if match:
                 info = {
