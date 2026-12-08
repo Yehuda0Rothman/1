@@ -271,8 +271,7 @@ void Position::recomputeHash() {
         hash_ ^= Z.piece[code - 1][square];
         if (codeType(code) == PAWN) pawnHash_ ^= Z.pawn[codeSide(code)][square];
     }
-    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
-        hash_ ^= Z.epFile[fileOf(epSquare_)];
+    toggleEnPassantHash();
 }
 
 bool Position::hasLegalEnPassantCapture() {
@@ -302,6 +301,11 @@ bool Position::hasLegalEnPassantCapture() {
         if (legal) return true;
     }
     return false;
+}
+
+void Position::toggleEnPassantHash() {
+    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
+        hash_ ^= Z.epFile[fileOf(epSquare_)];
 }
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
@@ -502,8 +506,7 @@ Position::Undo Position::makeMove(const Move& move) {
     undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
 
-    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
-        hash_ ^= Z.epFile[fileOf(epSquare_)];
+    toggleEnPassantHash();
     hash_ ^= Z.castle[castling_];
     epSquare_ = NO_SQUARE;
 
@@ -536,8 +539,7 @@ Position::Undo Position::makeMove(const Move& move) {
     side_ ^= 1;
     hash_ ^= Z.side;
     hash_ ^= Z.castle[castling_];
-    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
-        hash_ ^= Z.epFile[fileOf(epSquare_)];
+    toggleEnPassantHash();
     history_.push_back(hash_);
     return undo;
 }
@@ -564,8 +566,7 @@ void Position::makeNullMove(Undo& undo) {
     undo.oldEpSquare = epSquare_;
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
-    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
-        hash_ ^= Z.epFile[fileOf(epSquare_)];
+    toggleEnPassantHash();
     epSquare_ = NO_SQUARE;
     // A null move is not a real ply: do not advance the game clocks or repetition history.
     ++nullMoveDepth_;
