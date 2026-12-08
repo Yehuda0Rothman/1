@@ -1184,7 +1184,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     std::array<Move, 256> triedCaptures{};
     std::size_t triedCaptureCount = 0;
     for (const Move& move : moves) {
-        const bool capture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
+        const bool capture = (move.flags & FLAG_CAPTURE) != 0;
         const bool quiet = !capture && !move.promotion;
         int score;
         {
@@ -1280,7 +1280,7 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
         {
             MoveGuard guard(position, move);
             SearchHistoryContext childHistory{};
-            const bool rootCapture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
+            const bool rootCapture = (move.flags & FLAG_CAPTURE) != 0;
             childHistory[0] = {move, static_cast<std::uint8_t>(position.board_[move.to]), rootInCheck, rootCapture};
             if (index == 0)
                 score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
