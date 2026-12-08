@@ -8,6 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace v32 {
 namespace {
@@ -314,9 +315,11 @@ void Position::toggleEnPassantHash() {
 }
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
+    // Parse transactionally: a rejected command must not destroy the live position.
+    Position previous = *this;
     clear();
-    const auto fail = [this, error](const char* message) {
-        clear();
+    const auto fail = [this, &previous, error](const char* message) {
+        *this = std::move(previous);
         if (error) *error = message;
         return false;
     };
@@ -335,16 +338,23 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         return fail("Invalid fullmove number in FEN");
 
     int rank = 7, file = 0;
+    bool previousWasDigit = false;
     for (char c : placement) {
         if (c == '/') {
             if (file != 8 || rank == 0) return fail("Invalid FEN rank");
-            --rank; file = 0; continue;
-        }
-        if (c >= '1' && c <= '8') {
-            file += c - '0';
-            if (file > 8) return fail("FEN rank too wide");
+            --rank;
+            file = 0;
+            previousWasDigit = false;
             continue;
         }
+        if (c >= '1' && c <= '8') {
+            if (previousWasDigit) return fail("Adjacent empty-square counts in FEN");
+            file += c - '0';
+            if (file > 8) return fail("FEN rank too wide");
+            previousWasDigit = true;
+            continue;
+        }
+        previousWasDigit = false;
         const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         const auto found = std::find(PIECE_CHARS.begin(), PIECE_CHARS.end(), lower);
         if (found == PIECE_CHARS.end() || file >= 8)
@@ -374,8 +384,20 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         }
     }
     epSquare_ = ep == "-" ? NO_SQUARE : parseSquare(ep);
-    if (ep != "-" && epSquare_ == NO_SQUARE)
-        return fail("Invalid en-passant square in FEN");
+    if (ep != "-") {
+        if (epSquare_ == NO_SQUARE) return fail("Invalid en-passant square in FEN");
+
+        // The target is rank 6 for White to move or rank 3 for Black to move.
+        // The just-moved enemy pawn must be behind it, and its origin must be empty.
+        const int expectedRank = side_ == WHITE ? 5 : 2;
+        const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
+        const int originSquare = epSquare_ + (side_ == WHITE ? 8 : -8);
+        const int previousPawn = pieceCode(side_ ^ 1, PAWN);
+        if (rankOf(epSquare_) != expectedRank || board_[epSquare_] != 0
+            || board_[capturedSquare] != previousPawn || board_[originSquare] != 0) {
+            return fail("Invalid en-passant position in FEN");
+        }
+    }
     halfmove_ = parsedHalfmove;
     fullmove_ = parsedFullmove;
     if (std::popcount(pieces_[WHITE][KING]) != 1 || std::popcount(pieces_[BLACK][KING]) != 1)
