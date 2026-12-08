@@ -1,0 +1,62 @@
+name: Stockfish large CP-loss depth-20 review
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/review_stockfish_cp_losses.py"
+      - ".github/workflows/stockfish-cp-loss-review.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  review-large-cp-losses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install python-chess
+        run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
+      - name: Download completed depth-15 analysis
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48004533894
+          name: v32-stockfish-depth15-analysis-fixed
+          path: prior-artifact
+      - name: Restore cached Stockfish 19
+        id: stockfish-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stockfish
+          key: stockfish-19-linux-x86-64-sf_19-v1
+      - name: Download official Stockfish 19
+        if: steps.stockfish-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stockfish"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
+      - name: Configure Stockfish executable
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -exec chmod +x {} +
+          STOCKFISH="$(find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -perm /111 | head -n 1)"
+          test -n "$STOCKFISH"
+          echo "STOCKFISH=$STOCKFISH" >> "$GITHUB_ENV"
+          "$STOCKFISH" <<< "quit"
+      - name: Review unreviewed major CP losses
+        run: |
+          set -euo pipefail
+          python tools/review_stockfish_cp_losses.py --input-dir prior-artifact --engine "$STOCKFISH" --threshold-cp 500 --depth 20 --threads 2 --hash 512 --output cp-loss-review
+      - name: Upload D20 review
+        uses: actions/upload-artifact@v4
+        with:
+          name: v32-stockfish-large-cp-loss-review
+          path: cp-loss-review/
+          if-no-files-found: error
+          retention-days: 30
