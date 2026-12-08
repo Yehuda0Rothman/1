@@ -1,8 +1,47 @@
 import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
 import chess
 import chess.engine
+
 from analyze_stockfish import classify, format_eval, split_score
-from review_stockfish_transitions import comparison_cp_loss
+from review_stockfish_transitions import comparison_cp_loss, review_candidates
+
+class ReviewCandidateTests(unittest.TestCase):
+    def test_shared_review_uses_same_root_and_classifies_cp_loss(self):
+        board = chess.Board()
+        best_move = chess.Move.from_uci("e2e4")
+        played_move = chess.Move.from_uci("d2d4")
+        engine = Mock()
+        engine.id = {"name": "Fake Stockfish"}
+        engine.analyse.side_effect = [
+            {"score": chess.engine.PovScore(chess.engine.Cp(300), chess.WHITE), "pv": [best_move]},
+            {"score": chess.engine.PovScore(chess.engine.Cp(50), chess.WHITE), "pv": [played_move]},
+        ]
+        row = {
+            "game": "1", "opening": "Test", "ply": "1", "move_number": "1",
+            "player": "White", "color": "White", "move": "d4", "uci": "d2d4",
+            "stockfish_best": "e4", "eval_loss_cp": "100",
+            "classification": "mistake", "eval_before": "+3.00", "eval_after": "+2.00",
+            "fen_before": board.fen(),
+        }
+
+        with patch(
+            "review_stockfish_transitions.chess.engine.SimpleEngine.popen_uci",
+            return_value=engine,
+        ) as popen:
+            name, results = review_candidates(Path("stockfish"), [row], 20, 2, 512)
+
+        popen.assert_called_once()
+        engine.configure.assert_called_once_with({"Threads": 2, "Hash": 512})
+        engine.quit.assert_called_once_with()
+        self.assertEqual(name, "Fake Stockfish")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["review_loss_cp"], 250)
+        self.assertEqual(results[0]["assessment"], "confirmed_blunder")
+        self.assertEqual(results[0]["depth15_classification"], "mistake")
+
 
 class ScoreTests(unittest.TestCase):
     def test_cp(self):
