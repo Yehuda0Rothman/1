@@ -699,8 +699,10 @@ int Position::repetitionCount() const {
     // Repetition has no legal meaning inside a branch created by a synthetic null move.
     if (nullMoveDepth_ != 0) return 0;
     int count = 0;
-    const int reversible = std::min<int>(halfmove_ + 1, static_cast<int>(history_.size()));
-    for (int i = 1; i <= reversible; ++i) if (history_[history_.size() - i] == hash_) ++count;
+    const std::size_t reversible = std::min(
+        static_cast<std::size_t>(halfmove_) + 1, history_.size());
+    for (std::size_t i = 1; i <= reversible; ++i)
+        if (history_[history_.size() - i] == hash_) ++count;
     return count;
 }
 
