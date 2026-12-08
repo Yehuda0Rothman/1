@@ -844,10 +844,47 @@ int Engine::evaluate(const Position& position) const {
         }
         if (std::popcount(position.pieces_[side][BISHOP]) >= 2) score += sign * 28;
     }
-    // Small penalties for doubled pawns; the evaluation is intentionally transparent and replaceable by NNUE later.
+    // Pawn structure: isolated pawns are targets; passed pawns gain value as they advance.
+    constexpr std::array<int, 8> PASSED_PAWN_BONUS{0, 0, 8, 16, 28, 45, 70, 110};
+    constexpr Bitboard FILE_A = 0x0101010101010101ULL;
+    for (int side = WHITE; side <= BLACK; ++side) {
+        const int sign = side == WHITE ? 1 : -1;
+        const Bitboard ownPawns = position.pieces_[side][PAWN];
+        const Bitboard enemyPawns = position.pieces_[side ^ 1][PAWN];
+        Bitboard pawns = ownPawns;
+        while (pawns) {
+            const int square = popLsb(pawns);
+            const int file = fileOf(square);
+            const int rank = rankOf(square);
+            const int relativeRank = side == WHITE ? rank : 7 - rank;
+
+            const Bitboard adjacentFiles =
+                (file > 0 ? FILE_A << (file - 1) : 0)
+                | (file < 7 ? FILE_A << (file + 1) : 0);
+            if (!(ownPawns & adjacentFiles)) score -= sign * 12;
+
+            bool passed = true;
+            Bitboard enemy = enemyPawns;
+            while (enemy) {
+                const int enemySquare = popLsb(enemy);
+                if (std::abs(file - fileOf(enemySquare)) <= 1
+                    && (side == WHITE ? rankOf(enemySquare) > rank
+                                      : rankOf(enemySquare) < rank)) {
+                    passed = false;
+                    break;
+                }
+            }
+            if (passed) {
+                score += sign * PASSED_PAWN_BONUS[relativeRank];
+                if (pawnAttacks(square, side ^ 1) & ownPawns) score += sign * 8;
+            }
+        }
+    }
+
+    // Doubled pawns remain a separate penalty because they can also be isolated or passed.
     for (int file = 0; file < 8; ++file) {
-        const Bitboard fileMask = 0x0101010101010101ULL << file;
-        for (int side = 0; side < 2; ++side) {
+        const Bitboard fileMask = FILE_A << file;
+        for (int side = WHITE; side <= BLACK; ++side) {
             const int count = std::popcount(position.pieces_[side][PAWN] & fileMask);
             if (count > 1) score += (side == WHITE ? -1 : 1) * (count - 1) * 12;
         }

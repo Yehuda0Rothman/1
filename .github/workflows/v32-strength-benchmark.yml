@@ -6,7 +6,6 @@ on:
     paths:
       - "v32_engine.cpp"
       - "v32_engine.hpp"
-      - ".github/workflows/v32-strength-benchmark.yml"
       - "tools/run_match.py"
   workflow_dispatch:
     inputs:
