@@ -129,7 +129,8 @@ def opening_position(name: str, moves: list[str]) -> chess.Board:
     board = chess.Board()
     for uci in moves:
         move = board.parse_uci(uci)
-        if move not in board.legal_moves:
+        # parse_uci already enforces legality; keep only its special null-move rejection.
+        if not move:
             raise RuntimeError(f"illegal opening move {uci} in {name}: {board.fen()}")
         board.push(move)
     if board.turn != chess.WHITE:
