@@ -97,6 +97,14 @@ int main() {
     }
     std::cout << "PASS captures-only generation includes all quiet promotions\n";
 
+    Position errorReuse;
+    std::string staleFenError = "stale error";
+    if (!errorReuse.setFen(start, &staleFenError) || !staleFenError.empty()) {
+        std::cerr << "FAIL successful FEN parse retained an old error message\n";
+        return 1;
+    }
+    std::cout << "PASS successful FEN parse clears an old error message\n";
+
     Position validFenCounters("4k3/8/8/8/8/8/8/4K3 w - - 23 17");
     if (validFenCounters.halfmoveClock() != 23 || validFenCounters.fullmoveNumber() != 17) {
         std::cerr << "FAIL FEN parser rejected valid move counters\n";
