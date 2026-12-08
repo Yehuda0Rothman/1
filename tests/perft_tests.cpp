@@ -102,6 +102,12 @@ int main() {
         std::cerr << "FAIL FEN parser rejected valid move counters\n";
         return 1;
     }
+    Position maximumHalfmove("4k3/8/8/8/8/8/8/4K3 w - - 2147483647 1");
+    if (maximumHalfmove.repetitionCount() != 1) {
+        std::cerr << "FAIL maximum FEN halfmove clock caused an invalid repetition count\n";
+        return 1;
+    }
+    std::cout << "PASS repetition count handles the maximum FEN halfmove clock\n";
 
     const std::string counterFen = "4k3/8/8/8/8/8/8/4K3 w - - ";
     expectRejectedFen(counterFen + "23tail 17", "trailing text in halfmove");
