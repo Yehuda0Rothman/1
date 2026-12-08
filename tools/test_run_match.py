@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 import chess
 
-from run_match import UciEngine, play, result_at_ply_limit
+from run_match import UciEngine, opening_position, play, result_at_ply_limit
 
 
 class MatchLimitOutcomeTests(unittest.TestCase):
@@ -25,6 +25,17 @@ class MatchLimitOutcomeTests(unittest.TestCase):
         board = chess.Board("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")
         self.assertEqual(result_at_ply_limit(board), ("1/2-1/2", "STALEMATE"))
 
+
+
+class OpeningPositionValidationTests(unittest.TestCase):
+    def test_null_uci_move_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "illegal opening move 0000 in Null opening"):
+            opening_position("Null opening", ["0000"])
+
+    def test_legal_opening_sequence_is_accepted(self):
+        board = opening_position("Two-ply test", ["e2e4", "e7e5"])
+        self.assertEqual(len(board.move_stack), 2)
+        self.assertEqual(board.turn, chess.WHITE)
 
 
 class UciStartupCleanupTests(unittest.TestCase):
