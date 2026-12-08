@@ -22,6 +22,7 @@ constexpr int QUEEN = 4;
 constexpr int KING = 5;
 constexpr int PIECE_TYPE_COUNT = KING + 1;
 constexpr int PIECE_CODE_COUNT = 2 * PIECE_TYPE_COUNT;
+constexpr int BOARD_SQUARE_COUNT = 64;
 constexpr int NO_SQUARE = -1;
 constexpr int MAX_PLY = 128;
 constexpr int MATE_SCORE = 30000;
@@ -105,7 +106,7 @@ public:
     static std::string moveToUci(const Move& move);
 
 private:
-    std::array<int, 64> board_{}; // 0 = empty; otherwise side * PIECE_TYPE_COUNT + type + 1
+    std::array<int, BOARD_SQUARE_COUNT> board_{}; // 0 = empty; otherwise side * PIECE_TYPE_COUNT + type + 1
     std::array<std::array<Bitboard, PIECE_TYPE_COUNT>, 2> pieces_{};
     std::array<Bitboard, 2> occupancy_{};
     std::array<int, 2> kingSquare_{{4, 60}};
@@ -161,13 +162,13 @@ private:
     std::size_t ttMask_ = 0;
     std::array<std::array<Move, 2>, MAX_PLY> killers_{};
     // היסטוריית מהלכים כללית, לפי צד ומשבצות מקור/יעד.
-    std::array<std::array<std::array<std::int16_t, 64>, 64>, 2> history_{};
+    std::array<std::array<std::array<std::int16_t, BOARD_SQUARE_COUNT>, BOARD_SQUARE_COUNT>, 2> history_{};
     // היסטוריה לפי סוג הכלי והיעד, כדי להבחין בין כלים שונים לאותה משבצת.
-    std::array<std::array<std::int16_t, 64>, PIECE_CODE_COUNT> pieceHistory_{};
+    std::array<std::array<std::int16_t, BOARD_SQUARE_COUNT>, PIECE_CODE_COUNT> pieceHistory_{};
     // היסטוריית הכאות לפי כלי מכה, יעד, האם היעד מוגן וסוג הכלי שנלקח.
-    std::array<std::array<std::array<std::array<std::int16_t, PIECE_TYPE_COUNT>, 2>, 64>, PIECE_CODE_COUNT> captureHistory_{};
+    std::array<std::array<std::array<std::array<std::int16_t, PIECE_TYPE_COUNT>, 2>, BOARD_SQUARE_COUNT>, PIECE_CODE_COUNT> captureHistory_{};
     // ארבעה סוגי הקשר להיסטוריית רצפי מהלכים: קודם בשח/לא בשח וקודם הכאה/שקט.
-    static constexpr std::size_t CONTINUATION_TABLE_SIZE = PIECE_CODE_COUNT * 64 * PIECE_CODE_COUNT * 64;
+    static constexpr std::size_t CONTINUATION_TABLE_SIZE = PIECE_CODE_COUNT * BOARD_SQUARE_COUNT * PIECE_CODE_COUNT * BOARD_SQUARE_COUNT;
     // Large history tables live on the heap so Engine objects do not overflow the thread stack.
     std::vector<std::int16_t> continuationHistory_;
     // זיכרון רצפים עמוק יותר: מהלך לפני הקודם ומהלך לפני שניים.
@@ -183,15 +184,15 @@ private:
     // Pawn History: העדפת מהלכים לפי מבנה הרגלים הנוכחי.
     struct PawnHistoryBucket {
         std::uint64_t key = 0;
-        std::array<std::int16_t, PIECE_CODE_COUNT * 64> values{};
+        std::array<std::int16_t, PIECE_CODE_COUNT * BOARD_SQUARE_COUNT> values{};
     };
     std::vector<PawnHistoryBucket> pawnHistory_;
     // תיקון הערכה לפי מבנה הרגלים והצד שמניע.
     std::array<std::array<std::int16_t, PAWN_HISTORY_SIZE>, 2> correctionHistory_{};
     // היסטוריה נפרדת לשכבות הקרובות לשורש החיפוש.
-    std::array<std::array<std::array<std::array<std::int16_t, 64>, 64>, 2>, LOW_PLY_HISTORY_SIZE> lowPlyHistory_{};
+    std::array<std::array<std::array<std::array<std::int16_t, BOARD_SQUARE_COUNT>, BOARD_SQUARE_COUNT>, 2>, LOW_PLY_HISTORY_SIZE> lowPlyHistory_{};
     // מהלך תגובה מוצלח לכל מהלך קודם (Countermove).
-    std::array<std::array<Move, 64>, PIECE_CODE_COUNT> counterMoves_{};
+    std::array<std::array<Move, BOARD_SQUARE_COUNT>, PIECE_CODE_COUNT> counterMoves_{};
     std::atomic<bool> stop_{false};
     std::chrono::steady_clock::time_point startTime_{};
     std::chrono::steady_clock::time_point deadline_{};
