@@ -46,16 +46,21 @@ class UciEngine:
             stderr=subprocess.DEVNULL, bufsize=0,
         )
         self.pending = b""
-        self.send("uci")
-        self.wait_for("uciok", 20)
-        self.send(f"setoption name Hash value {hash_mb}")
-        for item in options:
-            option_name, separator, option_value = item.partition("=")
-            if not separator or not option_name:
-                raise ValueError(f"invalid UCI option {item!r}; expected name=value")
-            self.send(f"setoption name {option_name} value {option_value}")
-        self.send("isready")
-        self.wait_for("readyok", 20)
+        try:
+            self.send("uci")
+            self.wait_for("uciok", 20)
+            self.send(f"setoption name Hash value {hash_mb}")
+            for item in options:
+                option_name, separator, option_value = item.partition("=")
+                if not separator or not option_name:
+                    raise ValueError(f"invalid UCI option {item!r}; expected name=value")
+                self.send(f"setoption name {option_name} value {option_value}")
+            self.send("isready")
+            self.wait_for("readyok", 20)
+        except BaseException:
+            # Do not orphan a subprocess when its UCI handshake or options fail.
+            self.close()
+            raise
 
     def send(self, command: str) -> None:
         if self.process.poll() is not None:
@@ -150,15 +155,16 @@ def play(args) -> dict:
             path.unlink()
 
     engine_a = UciEngine(args.engine_a, args.name_a, args.hash_mb, args.option_a, args.cwd_a)
-    engine_b = UciEngine(args.engine_b, args.name_b, args.hash_mb, args.option_b, args.cwd_b)
-    engines = (engine_a, engine_b)
+    engine_b: UciEngine | None = None
     rows: list[dict] = []
     score_a = score_b = 0.0
-    started = time.monotonic()
     game_number = 0
-    print(f"{args.name_a} vs {args.name_b}: {len(OPENINGS)} paired openings, {args.movetime_ms}ms/move", flush=True)
 
     try:
+        engine_b = UciEngine(args.engine_b, args.name_b, args.hash_mb, args.option_b, args.cwd_b)
+        engines = (engine_a, engine_b)
+        started = time.monotonic()
+        print(f"{args.name_a} vs {args.name_b}: {len(OPENINGS)} paired openings, {args.movetime_ms}ms/move", flush=True)
         for opening_name, opening_moves in OPENINGS[:args.opening_limit]:
             for a_white in (True, False):
                 game_number += 1
@@ -233,7 +239,8 @@ def play(args) -> dict:
                 print(f"{game_number:02d}/{args.opening_limit*2} {opening_name:24s} {result:7s} ({score_a:.1f}-{score_b:.1f}) {termination}", flush=True)
     finally:
         engine_a.close()
-        engine_b.close()
+        if engine_b is not None:
+            engine_b.close()
 
     if rows:
         with csv_path.open("w", newline="", encoding="utf-8") as output:
