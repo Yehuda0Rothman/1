@@ -898,11 +898,22 @@ int Engine::evaluate(const Position& position) const {
     }
 
     // Doubled pawns remain a separate penalty because they can also be isolated or passed.
+    // Rooks gain activity when their own pawns no longer block the file.
     for (int file = 0; file < 8; ++file) {
         const Bitboard fileMask = FILE_A << file;
         for (int side = WHITE; side <= BLACK; ++side) {
-            const int count = std::popcount(position.pieces_[side][PAWN] & fileMask);
-            if (count > 1) score += (side == WHITE ? -1 : 1) * (count - 1) * 12;
+            const int sign = side == WHITE ? 1 : -1;
+            const Bitboard ownPawns = position.pieces_[side][PAWN] & fileMask;
+            const Bitboard enemyPawns = position.pieces_[side ^ 1][PAWN] & fileMask;
+            const int pawnCount = std::popcount(ownPawns);
+            if (pawnCount > 1) score -= sign * (pawnCount - 1) * 12;
+
+            const int rookCount = std::popcount(position.pieces_[side][ROOK] & fileMask);
+            if (rookCount && !ownPawns) {
+                // An open file is more valuable than a semi-open file.
+                const int bonus = enemyPawns ? 6 : 12;
+                score += sign * rookCount * bonus;
+            }
         }
     }
     return position.side_ == WHITE ? score : -score;
