@@ -29,13 +29,13 @@ jobs:
     timeout-minutes: 240
     steps:
       - name: Check out baseline
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.base.sha || inputs.baseline_ref || 'main' }}
           path: baseline
 
       - name: Check out candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || inputs.candidate_ref || github.sha }}
           path: candidate
@@ -71,7 +71,7 @@ jobs:
 
       - name: Upload match PGN and CSV
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: v32-paired-strength-match
           path: results/
