@@ -1078,7 +1078,9 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     const bool check = position.inCheck(position.side_);
     int drawOrMateScore;
     if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
-    if (ply >= MAX_PLY - 1 || qPly >= 24) {
+    // A quiescence-depth cap may stop quiet positions, but never a checked side:
+    // evaluating while in check would let the search stand pat without making an evasion.
+    if (ply >= MAX_PLY - 1 || (qPly >= 24 && !check)) {
         if (!hasLegalMove(position)) return check ? -MATE_SCORE + ply : 0;
         return evaluate(position);
     }
