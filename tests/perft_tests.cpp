@@ -201,5 +201,43 @@ int main() {
         }
     }
     std::cout << "PASS incremental full/pawn Zobrist keys across deterministic play and undo\n";
+
+    Position sameColorBishops("4k3/8/8/8/8/4B3/8/2B1K3 w - - 0 1");
+    Position oppositeColorBishops("4k3/8/8/8/8/5B2/8/2B1K3 w - - 0 1");
+    if (!sameColorBishops.isInsufficientMaterial() || oppositeColorBishops.isInsufficientMaterial()) {
+        std::cerr << "FAIL bishop-only material classification\n";
+        return 1;
+    }
+    std::cout << "PASS same-color bishop dead-position detection\n";
+
+    // An en-passant target belongs in the repetition key only when a legal capture exists.
+    Position noEpCapture("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+    Position irrelevantEp("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+    if (noEpCapture.hash() != irrelevantEp.hash()) {
+        std::cerr << "FAIL uncapturable en-passant target changed the repetition key\n";
+        return 1;
+    }
+
+    Position legalEp("k7/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+    Position legalEpAbsent("k7/8/8/3pP3/8/8/8/4K3 w - - 0 1");
+    if (legalEp.hash() == legalEpAbsent.hash()) {
+        std::cerr << "FAIL legal en-passant right was omitted from the repetition key\n";
+        return 1;
+    }
+    bool epParsed = false;
+    const Move epMove = Position::parseUciMove("e5d6", legalEp, &epParsed);
+    if (!epParsed || !legalEp.isLegalMove(epMove)) {
+        std::cerr << "FAIL legal en-passant move setup\n";
+        return 1;
+    }
+
+    // The pawn is pinned on the e-file: e5xd6 en-passant would expose its king to the rook.
+    Position pinnedEp("k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+    Position pinnedEpAbsent("k3r3/8/8/3pP3/8/8/8/4K3 w - - 0 1");
+    if (pinnedEp.hash() != pinnedEpAbsent.hash() || pinnedEp.isLegalMove(epMove)) {
+        std::cerr << "FAIL pinned en-passant right was treated as a legal capture\n";
+        return 1;
+    }
+    std::cout << "PASS en-passant hashing respects actual legal captures\n";
     return 0;
 }
