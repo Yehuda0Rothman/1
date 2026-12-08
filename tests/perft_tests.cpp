@@ -82,11 +82,24 @@ int main() {
     Position promotion("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
     bool promotionParsed = false;
     const Move promotionMove = Position::parseUciMove("a7a8q", promotion, &promotionParsed);
-    if (!promotionParsed || promotionMove.promotion != QUEEN + 1) {
-        std::cerr << "FAIL UCI parser rejected a valid promotion\n";
+    if (!promotionParsed || promotionMove.promotion != QUEEN + 1
+        || Position::moveToUci(promotionMove) != "a7a8q") {
+        std::cerr << "FAIL UCI parser rejected or misformatted a valid promotion\n";
         return 1;
     }
-    std::cout << "PASS UCI promotion suffix validation\n";
+    for (const int invalidPromotion : {PAWN + 1, KING + 1, 255}) {
+        bool rejected = false;
+        try {
+            (void)Position::moveToUci(Move{48, 56, static_cast<std::uint8_t>(invalidPromotion), 0});
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        if (!rejected) {
+            std::cerr << "FAIL moveToUci accepted invalid promotion code " << invalidPromotion << '\\n';
+            return 1;
+        }
+    }
+    std::cout << "PASS UCI promotion suffix validation and safe formatting\n";
     const auto tacticalPromotions = promotion.pseudoMoves(true);
     int quietPromotionCount = 0;
     for (const Move& candidate : tacticalPromotions)
