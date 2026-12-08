@@ -10,6 +10,41 @@ using namespace v32;
 
 int main() {
     Engine engine(16);
+    Engine warmedEngine(16);
+    Engine freshEngine(16);
+    SearchLimits warmupLimits;
+    warmupLimits.depth = 6;
+    Position warmupPosition;
+    const SearchResult warmupResult = warmedEngine.search(warmupPosition, warmupLimits);
+    if (!warmupResult.hasMove) {
+        std::cerr << "FAIL search warmup did not produce a move\n";
+        return 1;
+    }
+    warmedEngine.requestStop();
+    warmedEngine.newGame();
+
+    SearchLimits cleanLimits;
+    cleanLimits.depth = 5;
+    const std::array<std::string, 3> cleanStartPositions{
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "r1bq1rk1/ppp2ppp/2np1n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQ1RK1 w - - 0 7",
+        "8/5pk1/6p1/2P5/1P6/6K1/8/8 w - - 0 1",
+    };
+    for (const std::string& fen : cleanStartPositions) {
+        Position resetPosition(fen);
+        Position freshPosition(fen);
+        const SearchResult resetResult = warmedEngine.search(resetPosition, cleanLimits);
+        const SearchResult freshResult = freshEngine.search(freshPosition, cleanLimits);
+        if (resetResult.hasMove != freshResult.hasMove
+            || resetResult.bestMove != freshResult.bestMove
+            || resetResult.score != freshResult.score
+            || resetResult.depth != freshResult.depth
+            || resetResult.nodes != freshResult.nodes) {
+            std::cerr << "FAIL newGame did not reset search state for FEN: " << fen << '\n';
+            return 1;
+        }
+    }
+    std::cout << "PASS newGame resets TT, search histories, and stop state\n";
     bool oversizedHashRejected = false;
     try {
         engine.setHashSize(std::numeric_limits<std::size_t>::max());
