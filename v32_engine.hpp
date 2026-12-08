@@ -123,6 +123,7 @@ private:
     void removePiece(int square);
     void movePiece(int from, int to);
     void recomputeHash();
+    void toggleEnPassantHash();
     [[nodiscard]] bool hasLegalEnPassantCapture();
     friend class Engine;
 };
