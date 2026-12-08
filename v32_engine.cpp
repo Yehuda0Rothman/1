@@ -173,6 +173,8 @@ int parseInt(std::string_view text, int fallback) {
     return result.ec == std::errc{} ? value : fallback;
 }
 
+struct SearchStopped {};
+
 class MoveGuard {
 public:
     MoveGuard(Position& position, const Move& move)
@@ -755,9 +757,10 @@ void Engine::clearHash() {
 }
 
 void Engine::checkStop() {
-    if (stop_.load(std::memory_order_relaxed)) throw 1;
-    if (nodeLimit_ && nodes_ >= nodeLimit_) throw 1;
-    if ((nodes_ & 1023ULL) == 0 && std::chrono::steady_clock::now() >= deadline_) throw 1;
+    if (stop_.load(std::memory_order_relaxed)) throw SearchStopped{};
+    if (nodeLimit_ && nodes_ >= nodeLimit_) throw SearchStopped{};
+    if ((nodes_ & 1023ULL) == 0 && std::chrono::steady_clock::now() >= deadline_)
+        throw SearchStopped{};
 }
 
 int Engine::scoreFromTT(int score, int ply) const {
@@ -1302,7 +1305,7 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
             previousScore = score;
             if (std::abs(score) >= MATE_SCORE - MAX_PLY) break;
         }
-    } catch (int) {
+    } catch (const SearchStopped&) {
         // A stop/time/node limit keeps the last fully completed iteration.
     }
     result.nodes = nodes_;
