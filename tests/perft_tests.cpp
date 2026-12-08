@@ -116,7 +116,10 @@ int main() {
     std::cout << "PASS FEN field count validation\n";
 
     expectRejectedFen("4k3/8/8/8/8/8/8/4K3 w invalid - 0 1", "invalid castling field");
+    expectRejectedFen("4k3/8/8/8/8/8/8/4K3 w KK - 0 1", "duplicate white king-side castling right");
+    expectRejectedFen("4k3/8/8/8/8/8/8/4K3 b qq - 0 1", "duplicate black queen-side castling right");
     std::cout << "PASS invalid FEN preserves previous board and hash state\n";
+    std::cout << "PASS duplicate castling rights are rejected\n";
     const auto pawnHashBefore = position.pawnHash();
     const auto undo = position.makeMove(e2e4);
     if (position.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {
