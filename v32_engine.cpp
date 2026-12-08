@@ -29,8 +29,8 @@ constexpr std::array<char, PIECE_TYPE_COUNT> PIECE_CHARS{'p', 'n', 'b', 'r', 'q'
 constexpr std::string_view START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 struct ZobristKeys {
-    std::uint64_t piece[PIECE_CODE_COUNT][64]{};
-    std::uint64_t pawn[2][64]{};
+    std::uint64_t piece[PIECE_CODE_COUNT][BOARD_SQUARE_COUNT]{};
+    std::uint64_t pawn[2][BOARD_SQUARE_COUNT]{};
     std::uint64_t side = 0;
     std::uint64_t castle[16]{};
     std::uint64_t epFile[8]{};
@@ -63,20 +63,20 @@ inline int codeSide(int code) { return (code - 1) / PIECE_TYPE_COUNT; }
 inline int codeType(int code) { return (code - 1) % PIECE_TYPE_COUNT; }
 inline bool isValidPieceCode(int code) { return code >= 1 && code <= PIECE_CODE_COUNT; }
 inline std::size_t pieceMoveHistoryIndex(int pieceCode, int target) {
-    return static_cast<std::size_t>(pieceCode - 1) * 64 + static_cast<std::size_t>(target);
+    return static_cast<std::size_t>(pieceCode - 1) * BOARD_SQUARE_COUNT + static_cast<std::size_t>(target);
 }
 inline std::size_t continuationHistoryIndex(int previousPiece, int previousTo,
                                             int movingPiece, int target) {
-    return ((static_cast<std::size_t>(previousPiece - 1) * 64
+    return ((static_cast<std::size_t>(previousPiece - 1) * BOARD_SQUARE_COUNT
            + static_cast<std::size_t>(previousTo)) * PIECE_CODE_COUNT
-           + static_cast<std::size_t>(movingPiece - 1)) * 64
+           + static_cast<std::size_t>(movingPiece - 1)) * BOARD_SQUARE_COUNT
            + static_cast<std::size_t>(target);
 }
 inline bool onBoard(int file, int rank) { return file >= 0 && file < 8 && rank >= 0 && rank < 8; }
 inline int popLsb(Bitboard& board) { const int square = std::countr_zero(board); board &= board - 1; return square; }
 
 std::string squareName(int square) {
-    if (square < 0 || square >= 64) return "-";
+    if (square < 0 || square >= BOARD_SQUARE_COUNT) return "-";
     std::string result(2, ' ');
     result[0] = static_cast<char>('a' + fileOf(square));
     result[1] = static_cast<char>('1' + rankOf(square));
@@ -89,13 +89,13 @@ int parseSquare(std::string_view value) {
 }
 
 struct AttackTables {
-    std::array<Bitboard, 64> knight{};
-    std::array<Bitboard, 64> king{};
-    std::array<std::array<Bitboard, 64>, 2> pawn{};
-    std::array<std::array<Bitboard, 8>, 64> rays{};
+    std::array<Bitboard, BOARD_SQUARE_COUNT> knight{};
+    std::array<Bitboard, BOARD_SQUARE_COUNT> king{};
+    std::array<std::array<Bitboard, BOARD_SQUARE_COUNT>, 2> pawn{};
+    std::array<std::array<Bitboard, 8>, BOARD_SQUARE_COUNT> rays{};
 
     AttackTables() {
-        for (int square = 0; square < 64; ++square) {
+        for (int square = 0; square < BOARD_SQUARE_COUNT; ++square) {
             const int file = fileOf(square);
             const int rank = rankOf(square);
             for (int i = 0; i < 8; ++i) {
@@ -269,7 +269,7 @@ void Position::recomputeHash() {
     hash_ = Z.castle[castling_];
     pawnHash_ = 0;
     if (side_ == BLACK) hash_ ^= Z.side;
-    for (int square = 0; square < 64; ++square) {
+    for (int square = 0; square < BOARD_SQUARE_COUNT; ++square) {
         const int code = board_[square];
         if (!code) continue;
         togglePieceHash(square, code);
@@ -440,7 +440,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int promotionRank = side_ == WHITE ? 7 : 0;
         const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
-        if (!capturesOnly && to >= 0 && to < 64 && !(occ & bit(to))) {
+        if (!capturesOnly && to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
             if (rankOf(to) == promotionRank) {
                 for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT}) moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), static_cast<std::uint8_t>(promo + 1), 0});
             } else {
