@@ -1,6 +1,8 @@
 #include "v32_engine.hpp"
 
 #include <iostream>
+#include <cstdlib>
+#include <stdexcept>
 #include <string>
 
 using namespace v32;
@@ -72,5 +74,87 @@ int main() {
         return 1;
     }
     std::cout << "PASS isLegalMove validates external moves safely" << std::endl;
+
+    // Public makeMove must validate every caller-supplied move before indexing
+    // the board or changing the position. A rejected move must be transactional.
+    const auto expectRejectedMakeMove = [](Position& position, const Move& move, const char* label) {
+        const std::string beforeFen = position.fen();
+        const std::uint64_t beforeHash = position.hash();
+        const std::uint64_t beforePawnHash = position.pawnHash();
+        const int beforeRepetitions = position.repetitionCount();
+        bool rejected = false;
+        try {
+            (void)position.makeMove(move);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        if (!rejected || position.fen() != beforeFen || position.hash() != beforeHash
+            || position.pawnHash() != beforePawnHash
+            || position.repetitionCount() != beforeRepetitions) {
+            std::cerr << "FAIL public makeMove did not safely reject " << label << std::endl;
+            std::exit(1);
+        }
+    };
+
+    Position directInput;
+    expectRejectedMakeMove(directInput, outOfRangeSquare, "out-of-range square");
+    expectRejectedMakeMove(directInput, impossibleE2E5, "impossible movement");
+    expectRejectedMakeMove(directInput, fromEmptySquare, "empty source square");
+
+    // Caller-provided flags are not trusted: coordinates are resolved to the
+    // canonical generated move, so forged flags cannot turn e2-e4 into castling.
+    const std::string directStartFen = directInput.fen();
+    const Move forgedFlagsE2E4{12, 28, 0, 0xFF};
+    const Position::Undo directUndo = directInput.makeMove(forgedFlagsE2E4);
+    if (directInput.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {
+        std::cerr << "FAIL public makeMove trusted forged flags" << std::endl;
+        return 1;
+    }
+
+    // A pseudo-legal rook move that exposes its own king must be rolled back.
+    Position pinnedMove("k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1");
+    expectRejectedMakeMove(pinnedMove, Move{12, 13, 0, 0}, "move exposing the king");
+
+    // The undo token is tied to the exact resulting position and move. A failed
+    // or stale undo must not alter the board; coordinate-only input remains valid.
+    bool mismatchedUndoRejected = false;
+    try {
+        directInput.unmakeMove(Move{11, 27, 0, 0}, directUndo);
+    } catch (const std::invalid_argument&) {
+        mismatchedUndoRejected = true;
+    }
+    if (!mismatchedUndoRejected || directInput.fen() == directStartFen) {
+        std::cerr << "FAIL public unmakeMove accepted a mismatched move" << std::endl;
+        return 1;
+    }
+    directInput.unmakeMove(forgedFlagsE2E4, directUndo);
+    if (directInput.fen() != directStartFen) {
+        std::cerr << "FAIL public makeMove/unmakeMove did not restore the original position" << std::endl;
+        return 1;
+    }
+
+    const Move whiteMove{12, 28, 0, 0};
+    const Position::Undo whiteUndo = directInput.makeMove(whiteMove);
+    const Move blackMove{52, 36, 0, 0};
+    const Position::Undo blackUndo = directInput.makeMove(blackMove);
+    bool staleUndoRejected = false;
+    try {
+        directInput.unmakeMove(whiteMove, whiteUndo);
+    } catch (const std::invalid_argument&) {
+        staleUndoRejected = true;
+    }
+    if (!staleUndoRejected) {
+        std::cerr << "FAIL public unmakeMove accepted a stale undo token" << std::endl;
+        return 1;
+    }
+    directInput.unmakeMove(blackMove, blackUndo);
+    directInput.unmakeMove(whiteMove, whiteUndo);
+    if (directInput.fen() != directStartFen) {
+        std::cerr << "FAIL nested public undo did not restore the original position" << std::endl;
+        return 1;
+    }
+    std::cout << "PASS public makeMove validates moves and preserves the internal fast path" << std::endl;
+    std::cout << "PASS public unmakeMove rejects mismatched and stale undo tokens" << std::endl;
+
     return 0;
 }
