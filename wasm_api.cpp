@@ -39,6 +39,6 @@ V32_KEEPALIVE double v32_perft(int depth) {
 }
 
 V32_KEEPALIVE void v32_clear_hash() { engine.clearHash(); }
-V32_KEEPALIVE void v32_new_game() { position = v32::Position(); engine.clearHash(); engine.resetStop(); }
+V32_KEEPALIVE void v32_new_game() { position = v32::Position(); engine.newGame(); }
 
 }
