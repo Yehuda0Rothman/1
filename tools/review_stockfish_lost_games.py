@@ -3,11 +3,8 @@
 from __future__ import annotations
 import argparse
 from pathlib import Path
-import chess
-import chess.engine
 import chess.pgn
-from analyze_stockfish import format_eval, pv_san, split_score
-from review_stockfish_transitions import assess, comparison_cp_loss, read_csv, write_csv
+from review_stockfish_transitions import read_csv, review_candidates, write_csv
 
 def candidate_lost_games(pgn_path):
     lost=set()
@@ -50,41 +47,14 @@ def main():
     ]
     candidates.sort(key=lambda r:int(r["eval_loss_cp"]),reverse=True)
     a.output.mkdir(parents=True,exist_ok=True)
-    engine=chess.engine.SimpleEngine.popen_uci(str(a.engine.resolve()),timeout=600)
-    results=[]
-    try:
-        engine.configure({"Threads":a.threads,"Hash":a.hash})
-        engine_name=engine.id.get("name","Stockfish")
-        print(f"{engine_name}: {len(candidates)} candidate moves in lost games, threshold {a.threshold_cp} cp, depth {a.depth}",flush=True)
-        for i,r in enumerate(candidates,1):
-            board=chess.Board(r["fen_before"])
-            played=chess.Move.from_uci(r["uci"])
-            limit=chess.engine.Limit(depth=a.depth)
-            best=engine.analyse(board,limit)
-            actual=engine.analyse(board,limit,root_moves=[played])
-            best_cp,best_mate=split_score(best["score"],board.turn)
-            actual_cp,actual_mate=split_score(actual["score"],board.turn)
-            best_move=best.get("pv",[None])[0]
-            same=best_move==played
-            cp_loss=comparison_cp_loss(best_cp,actual_cp,same)
-            results.append({
-                "game":r["game"],"opening":r["opening"],"ply":r["ply"],
-                "move_number":r["move_number"],"player":r["player"],"color":r["color"],
-                "played_move":r["move"],"depth15_best_move":r["stockfish_best"],
-                "depth15_loss_cp":r["eval_loss_cp"],"depth15_eval_before":r["eval_before"],
-                "depth15_eval_after":r["eval_after"],"review_depth":a.depth,
-                "review_best_move":board.san(best_move) if best_move else "",
-                "review_best_move_played":int(same),
-                "review_best_eval":format_eval(best_cp,best_mate),
-                "review_played_eval":format_eval(actual_cp,actual_mate),
-                "review_loss_cp":"" if cp_loss is None else cp_loss,
-                "assessment":assess(best_cp,best_mate,actual_cp,actual_mate,same,cp_loss),
-                "review_best_pv":pv_san(board,best.get("pv",[])),
-                "review_played_pv":pv_san(board,actual.get("pv",[])),
-            })
-            print(f"Reviewed {i}/{len(candidates)}: game {r['game']} move {r['move_number']} -> {results[-1]['assessment']}",flush=True)
-    finally:
-        engine.quit()
+    engine_name, results = review_candidates(
+        a.engine, candidates, a.depth, a.threads, a.hash,
+        progress_field="move_number",
+        start_message=(
+            f"{len(candidates)} candidate moves in lost games, "
+            f"threshold {a.threshold_cp} cp, depth {a.depth}"
+        ),
+    )
     write_csv(a.output/"candidate-lost-game-review.csv",results)
     counts={}
     for row in results: counts[row["assessment"]]=counts.get(row["assessment"],0)+1

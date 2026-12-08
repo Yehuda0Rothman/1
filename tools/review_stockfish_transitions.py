@@ -39,6 +39,60 @@ def assess(best_cp, best_mate, played_cp, played_mate, same_move, cp_loss):
 def read_csv(path):
     with path.open(newline="", encoding="utf-8") as f: return list(csv.DictReader(f))
 
+def review_candidates(engine_path, candidates, depth, threads, hash_mb,
+                      progress_field="ply", start_message=""):
+    engine = chess.engine.SimpleEngine.popen_uci(str(engine_path.resolve()), timeout=600)
+    results = []
+    try:
+        engine.configure({"Threads": threads, "Hash": hash_mb})
+        engine_name = engine.id.get("name", "Stockfish")
+        print(f"{engine_name}: {start_message}", flush=True)
+        for index, row in enumerate(candidates, 1):
+            board = chess.Board(row["fen_before"])
+            played = chess.Move.from_uci(row["uci"])
+            limit = chess.engine.Limit(depth=depth)
+            best = engine.analyse(board, limit)
+            actual = engine.analyse(board, limit, root_moves=[played])
+
+            best_cp, best_mate = split_score(best["score"], board.turn)
+            actual_cp, actual_mate = split_score(actual["score"], board.turn)
+            best_move = best.get("pv", [None])[0]
+            same_move = best_move == played
+            cp_loss = comparison_cp_loss(best_cp, actual_cp, same_move)
+
+            results.append({
+                "game": row["game"],
+                "opening": row["opening"],
+                "ply": row["ply"],
+                "move_number": row["move_number"],
+                "player": row["player"],
+                "color": row["color"],
+                "played_move": row["move"],
+                "depth15_best_move": row["stockfish_best"],
+                "depth15_loss_cp": row.get("eval_loss_cp", ""),
+                "depth15_classification": row.get("classification", ""),
+                "depth15_eval_before": row["eval_before"],
+                "depth15_eval_after": row["eval_after"],
+                "review_depth": depth,
+                "review_best_move": board.san(best_move) if best_move else "",
+                "review_best_move_played": int(same_move),
+                "review_best_eval": format_eval(best_cp, best_mate),
+                "review_played_eval": format_eval(actual_cp, actual_mate),
+                "review_loss_cp": "" if cp_loss is None else cp_loss,
+                "assessment": assess(best_cp, best_mate, actual_cp, actual_mate, same_move, cp_loss),
+                "review_best_pv": pv_san(board, best.get("pv", [])),
+                "review_played_pv": pv_san(board, actual.get("pv", [])),
+            })
+            print(
+                f"Reviewed {index}/{len(candidates)}: game {row['game']} "
+                f"{progress_field} {row[progress_field]} -> {results[-1]['assessment']}",
+                flush=True,
+            )
+    finally:
+        engine.quit()
+    return engine_name, results
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input-dir",type=Path,required=True)
@@ -53,41 +107,11 @@ def main():
     seen={(int(r["game"]),int(r["ply"])) for r in prior}
     candidates=[r for r in moves if r["classification"] in MATE_CLASSES and (int(r["game"]),int(r["ply"])) not in seen]
     a.output.mkdir(parents=True,exist_ok=True)
-    engine=chess.engine.SimpleEngine.popen_uci(str(a.engine.resolve()),timeout=600)
-    results=[]
-    try:
-        engine.configure({"Threads":a.threads,"Hash":a.hash})
-        engine_name=engine.id.get("name","Stockfish")
-        print(f"{engine_name}: {len(candidates)} remaining positions at depth {a.depth}",flush=True)
-        for i,r in enumerate(candidates,1):
-            board=chess.Board(r["fen_before"])
-            played=chess.Move.from_uci(r["uci"])
-            limit=chess.engine.Limit(depth=a.depth)
-            best=engine.analyse(board,limit)
-            actual=engine.analyse(board,limit,root_moves=[played])
-            best_cp,best_mate=split_score(best["score"],board.turn)
-            actual_cp,actual_mate=split_score(actual["score"],board.turn)
-            best_move=best.get("pv",[None])[0]
-            same=best_move==played
-            cp_loss=comparison_cp_loss(best_cp,actual_cp,same)
-            results.append({
-                "game":r["game"],"opening":r["opening"],"ply":r["ply"],
-                "move_number":r["move_number"],"player":r["player"],"color":r["color"],
-                "played_move":r["move"],"depth15_best_move":r["stockfish_best"],
-                "depth15_classification":r["classification"],"depth15_eval_before":r["eval_before"],
-                "depth15_eval_after":r["eval_after"],"review_depth":a.depth,
-                "review_best_move":board.san(best_move) if best_move else "",
-                "review_best_move_played":int(same),
-                "review_best_eval":format_eval(best_cp,best_mate),
-                "review_played_eval":format_eval(actual_cp,actual_mate),
-                "review_loss_cp":"" if cp_loss is None else cp_loss,
-                "assessment":assess(best_cp,best_mate,actual_cp,actual_mate,same,cp_loss),
-                "review_best_pv":pv_san(board,best.get("pv",[])),
-                "review_played_pv":pv_san(board,actual.get("pv",[]))
-            })
-            print(f"Reviewed {i}/{len(candidates)}: game {r['game']} ply {r['ply']}",flush=True)
-    finally:
-        engine.quit()
+    engine_name, results = review_candidates(
+        a.engine, candidates, a.depth, a.threads, a.hash,
+        progress_field="ply",
+        start_message=f"{len(candidates)} remaining positions at depth {a.depth}",
+    )
     write_csv(a.output/"remaining-mate-transition-review.csv",results)
     counts={}
     for r in results: counts[r["assessment"]]=counts.get(r["assessment"],0)+1
