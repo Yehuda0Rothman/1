@@ -73,6 +73,15 @@ int main() {
         return 1;
     }
     std::cout << "PASS UCI promotion suffix validation\n";
+    const auto tacticalPromotions = promotion.pseudoMoves(true);
+    const int quietPromotionCount = static_cast<int>(std::count_if(
+        tacticalPromotions.begin(), tacticalPromotions.end(),
+        [](const Move& move) { return move.from == 48 && move.to == 56 && move.promotion != 0; }));
+    if (quietPromotionCount != 4 || tacticalPromotions.size() != 4) {
+        std::cerr << "FAIL captures-only generation omitted quiet promotions\n";
+        return 1;
+    }
+    std::cout << "PASS captures-only generation includes all quiet promotions\n";
 
     Position validFenCounters("4k3/8/8/8/8/8/8/4K3 w - - 23 17");
     if (validFenCounters.halfmoveClock() != 23 || validFenCounters.fullmoveNumber() != 17) {
