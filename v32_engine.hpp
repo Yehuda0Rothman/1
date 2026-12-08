@@ -213,6 +213,7 @@ private:
                             const SearchHistoryContext& previous, int ply, int bonus);
     void updateCaptureHistory(const Position& position, const Move& move, int bonus);
     void checkStop();
+    [[nodiscard]] bool getDrawOrMateScore(Position& position, bool inCheck, int ply, int& score) const;
     [[nodiscard]] std::uint64_t transpositionKey(const Position& position) const;
     [[nodiscard]] int scoreFromTT(int score, int ply) const;
     [[nodiscard]] int scoreToTT(int score, int ply) const;
