@@ -325,6 +325,7 @@ void Position::toggleEnPassantHash() {
 }
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
+    if (error) error->clear();
     // Parse transactionally: a rejected command must not destroy the live position.
     Position previous = *this;
     clear();
