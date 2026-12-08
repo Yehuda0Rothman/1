@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install python-chess
         run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
       - name: Download completed depth-15 analysis
@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           python tools/review_stockfish_transitions.py --input-dir prior-artifact --engine "$STOCKFISH" --depth 20 --threads 2 --hash 512 --output mate-transition-review
       - name: Upload supplemental review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: v32-stockfish-remaining-mate-transition-review
           path: mate-transition-review/
