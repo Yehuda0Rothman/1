@@ -56,6 +56,7 @@ struct SearchResult {
 
 class Position;
 class MoveGuard;
+struct EngineTestAccess;
 
 // Static Exchange Evaluation: estimates the material result of a capture sequence.
 // Returns a centipawn score from the side-to-move perspective.
@@ -156,6 +157,7 @@ public:
     [[nodiscard]] std::string name() const { return "V32 Native"; }
 
 private:
+    friend struct EngineTestAccess;
     static constexpr std::size_t PAWN_HISTORY_SIZE = 2048;
     static constexpr std::size_t PAWN_HISTORY_MASK = PAWN_HISTORY_SIZE - 1;
     static constexpr int LOW_PLY_HISTORY_SIZE = 5;
