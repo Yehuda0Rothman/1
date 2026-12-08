@@ -423,7 +423,6 @@ Position::Undo Position::makeMove(const Move& move) {
     undo.oldEpSquare = epSquare_;
     undo.oldHalfmove = halfmove_;
     undo.oldFullmove = fullmove_;
-    undo.oldKingSquare = kingSquare_[side_];
     undo.oldHash = hash_;
 
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
@@ -479,15 +478,11 @@ void Position::unmakeMove(const Move& move, const Undo& undo) {
     epSquare_ = undo.oldEpSquare;
     halfmove_ = undo.oldHalfmove;
     fullmove_ = undo.oldFullmove;
-    kingSquare_[side_] = undo.oldKingSquare;
     hash_ = undo.oldHash;
 }
 
 void Position::makeNullMove(Undo& undo) {
-    undo.oldCastling = castling_;
     undo.oldEpSquare = epSquare_;
-    undo.oldHalfmove = halfmove_;
-    undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
@@ -500,10 +495,7 @@ void Position::makeNullMove(Undo& undo) {
 
 void Position::unmakeNullMove(const Undo& undo) {
     side_ ^= 1;
-    castling_ = undo.oldCastling;
     epSquare_ = undo.oldEpSquare;
-    halfmove_ = undo.oldHalfmove;
-    fullmove_ = undo.oldFullmove;
     hash_ = undo.oldHash;
     nullMoveDepth_ = undo.oldNullMoveDepth;
 }
