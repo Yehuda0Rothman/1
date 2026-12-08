@@ -632,6 +632,7 @@ Move Position::parseUciMove(const std::string& text, const Position& position, b
     const int to = parseSquare(std::string_view(text).substr(2, 2));
     if (from == NO_SQUARE || to == NO_SQUARE) return {};
     const int promo = text.size() == 5 ? promotionType(text[4]) : 0;
+    if (text.size() == 5 && promo == 0) return {};
     for (const Move& move : position.pseudoMoves(false)) {
         if (move.from == from && move.to == to && move.promotion == promo) {
             if (ok) *ok = true;
