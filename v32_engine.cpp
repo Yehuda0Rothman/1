@@ -907,20 +907,18 @@ int Engine::continuationContext(bool previousInCheck, bool previousCapture) {
 }
 
 void Engine::preparePawnHistory(const Position& position) {
-    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
     const std::uint64_t key = position.pawnHash_;
-    PawnHistoryBucket& bucket = pawnHistory_[key & mask];
+    PawnHistoryBucket& bucket = pawnHistory_[key & PAWN_HISTORY_MASK];
     if (bucket.key != key) {
         bucket.key = key;
         bucket.values.fill(0);
-        correctionHistory_[WHITE][key & mask] = 0;
-        correctionHistory_[BLACK][key & mask] = 0;
+        correctionHistory_[WHITE][key & PAWN_HISTORY_MASK] = 0;
+        correctionHistory_[BLACK][key & PAWN_HISTORY_MASK] = 0;
     }
 }
 
 int Engine::correctedEvaluation(const Position& position, int rawEvaluation) {
-    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
-    const std::size_t index = position.pawnHash_ & mask;
+    const std::size_t index = position.pawnHash_ & PAWN_HISTORY_MASK;
     preparePawnHistory(position);
     // תיקון קטן בלבד; אין לאפשר להיסטוריה להחליף את ההערכה או לקבוע מט.
     return std::clamp(rawEvaluation + correctionHistory_[position.side_][index] / 8,
@@ -929,8 +927,7 @@ int Engine::correctedEvaluation(const Position& position, int rawEvaluation) {
 
 void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation,
                                      int searchScore, int depth) {
-    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
-    const std::size_t index = position.pawnHash_ & mask;
+    const std::size_t index = position.pawnHash_ & PAWN_HISTORY_MASK;
     preparePawnHistory(position);
     const int difference = searchScore - rawEvaluation;
     const int bonus = std::clamp(difference * std::max(1, depth) / 32, -64, 64);
@@ -948,8 +945,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     updateHistoryValue(history_[side][move.from][move.to], bonus);
     updateHistoryValue(pieceHistory_[movingPiece - 1][move.to], bonus);
 
-    constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
-    const std::size_t pawnIndex = position.pawnHash_ & pawnMask;
+    const std::size_t pawnIndex = position.pawnHash_ & PAWN_HISTORY_MASK;
     preparePawnHistory(position);
     updateHistoryValue(pawnHistory_[pawnIndex].values[pieceMoveHistoryIndex(movingPiece, move.to)], bonus);
 
@@ -1033,8 +1029,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (!isValidPieceCode(movingPiece)) return 0;
 
     int score = quietHistoryScore(position.side_, move, movingPiece, previous);
-    constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
-    const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & pawnMask];
+    const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & PAWN_HISTORY_MASK];
     if (pawnBucket.key == position.pawnHash_)
         score += pawnBucket.values[pieceMoveHistoryIndex(movingPiece, move.to)];
     if (ply < LOW_PLY_HISTORY_SIZE) score += lowPlyHistory_[ply][position.side_][move.from][move.to];
