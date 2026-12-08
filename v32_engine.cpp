@@ -19,6 +19,10 @@ constexpr std::uint8_t FLAG_CAPTURE = 1;
 constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
 constexpr std::uint8_t FLAG_DOUBLE_PAWN = 8;
+constexpr int CASTLE_WHITE_KING_SIDE = 1;
+constexpr int CASTLE_WHITE_QUEEN_SIDE = 2;
+constexpr int CASTLE_BLACK_KING_SIDE = 4;
+constexpr int CASTLE_BLACK_QUEEN_SIDE = 8;
 constexpr std::array<int, 8> KNIGHT_DF{-2, -2, -1, -1, 1, 1, 2, 2};
 constexpr std::array<int, 8> KNIGHT_DR{-1, 1, -2, 2, -2, 2, -1, 1};
 constexpr std::array<int, 8> KING_DF{-1, 0, 1, -1, 1, -1, 0, 1};
@@ -387,10 +391,10 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         for (char c : castling) {
             int right = 0;
             switch (c) {
-                case 'K': right = 1; break;
-                case 'Q': right = 2; break;
-                case 'k': right = 4; break;
-                case 'q': right = 8; break;
+                case 'K': right = CASTLE_WHITE_KING_SIDE; break;
+                case 'Q': right = CASTLE_WHITE_QUEEN_SIDE; break;
+                case 'k': right = CASTLE_BLACK_KING_SIDE; break;
+                case 'q': right = CASTLE_BLACK_QUEEN_SIDE; break;
                 default: return fail("Invalid castling field in FEN");
             }
             if (castling_ & right) return fail("Duplicate castling right in FEN");
@@ -439,10 +443,10 @@ std::string Position::fen() const {
     out << (side_ == WHITE ? " w " : " b ");
     if (!castling_) out << '-';
     else {
-        if (castling_ & 1) out << 'K';
-        if (castling_ & 2) out << 'Q';
-        if (castling_ & 4) out << 'k';
-        if (castling_ & 8) out << 'q';
+        if (castling_ & CASTLE_WHITE_KING_SIDE) out << 'K';
+        if (castling_ & CASTLE_WHITE_QUEEN_SIDE) out << 'Q';
+        if (castling_ & CASTLE_BLACK_KING_SIDE) out << 'k';
+        if (castling_ & CASTLE_BLACK_QUEEN_SIDE) out << 'q';
     }
     out << ' ' << (epSquare_ == NO_SQUARE ? "-" : squareName(epSquare_))
         << ' ' << halfmove_ << ' ' << fullmove_;
@@ -538,10 +542,10 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int rookCode = pieceCode(side_, ROOK);
         const int enemySide = side_ ^ 1;
         if (from != home) continue;
-        if ((castling_ & (side_ == WHITE ? 1 : 4)) && board_[home + 1] == 0 && board_[home + 2] == 0
+        if ((castling_ & (side_ == WHITE ? CASTLE_WHITE_KING_SIDE : CASTLE_BLACK_KING_SIDE)) && board_[home + 1] == 0 && board_[home + 2] == 0
             && board_[home + 3] == rookCode && !isSquareAttacked(home + 1, enemySide) && !isSquareAttacked(home + 2, enemySide))
             moves.push_back({static_cast<std::uint8_t>(home), static_cast<std::uint8_t>(home + 2), 0, FLAG_CASTLE});
-        if ((castling_ & (side_ == WHITE ? 2 : 8)) && board_[home - 1] == 0 && board_[home - 2] == 0 && board_[home - 3] == 0
+        if ((castling_ & (side_ == WHITE ? CASTLE_WHITE_QUEEN_SIDE : CASTLE_BLACK_QUEEN_SIDE)) && board_[home - 1] == 0 && board_[home - 2] == 0 && board_[home - 3] == 0
             && board_[home - 4] == rookCode && !isSquareAttacked(home - 1, enemySide) && !isSquareAttacked(home - 2, enemySide))
             moves.push_back({static_cast<std::uint8_t>(home), static_cast<std::uint8_t>(home - 2), 0, FLAG_CASTLE});
     }
@@ -600,11 +604,16 @@ Position::Undo Position::makeMoveUnchecked(const Move& move) {
         else movePiece(from - 4, from - 1);
     }
 
-    if (codeType(undo.movedPiece) == KING) castling_ &= side_ == WHITE ? ~3 : ~12;
-    if (from == 0 || to == 0) castling_ &= ~2;
-    if (from == 7 || to == 7) castling_ &= ~1;
-    if (from == 56 || to == 56) castling_ &= ~8;
-    if (from == 63 || to == 63) castling_ &= ~4;
+    if (codeType(undo.movedPiece) == KING) {
+        const int sideCastling = side_ == WHITE
+            ? (CASTLE_WHITE_KING_SIDE | CASTLE_WHITE_QUEEN_SIDE)
+            : (CASTLE_BLACK_KING_SIDE | CASTLE_BLACK_QUEEN_SIDE);
+        castling_ &= ~sideCastling;
+    }
+    if (from == 0 || to == 0) castling_ &= ~CASTLE_WHITE_QUEEN_SIDE;
+    if (from == 7 || to == 7) castling_ &= ~CASTLE_WHITE_KING_SIDE;
+    if (from == 56 || to == 56) castling_ &= ~CASTLE_BLACK_QUEEN_SIDE;
+    if (from == 63 || to == 63) castling_ &= ~CASTLE_BLACK_KING_SIDE;
 
     if (move.flags & FLAG_DOUBLE_PAWN) epSquare_ = (from + to) / 2;
     if (codeType(undo.movedPiece) == PAWN || undo.capturedPiece) halfmove_ = 0;
