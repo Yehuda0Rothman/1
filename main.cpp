@@ -91,16 +91,17 @@ int main() {
             std::string mode;
             input >> mode;
             std::string fen;
-            if (mode == "startpos") fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-            else if (mode == "fen") {
-                std::string token;
+            if (mode == "startpos") {
+                position = Position();
+            } else if (mode == "fen") {
+                std::string fen, token;
                 for (int i = 0; i < 6 && input >> token; ++i) fen += (i ? " " : "") + token;
-            }
-            if (!fen.empty()) {
-                std::string error;
-                if (!position.setFen(fen, &error)) {
-                    std::cout << "info string invalid FEN: " << error << "\n" << std::flush;
-                    continue;
+                if (!fen.empty()) {
+                    std::string error;
+                    if (!position.setFen(fen, &error)) {
+                        std::cout << "info string invalid FEN: " << error << "\n" << std::flush;
+                        continue;
+                    }
                 }
             }
             std::string token;
