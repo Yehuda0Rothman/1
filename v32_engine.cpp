@@ -61,6 +61,16 @@ inline int rankOf(int square) { return square >> 3; }
 inline int pieceCode(int side, int type) { return side * 6 + type + 1; }
 inline int codeSide(int code) { return (code - 1) / 6; }
 inline int codeType(int code) { return (code - 1) % 6; }
+inline std::size_t pieceMoveHistoryIndex(int pieceCode, int target) {
+    return static_cast<std::size_t>(pieceCode - 1) * 64 + static_cast<std::size_t>(target);
+}
+inline std::size_t continuationHistoryIndex(int previousPiece, int previousTo,
+                                            int movingPiece, int target) {
+    return ((static_cast<std::size_t>(previousPiece - 1) * 64
+           + static_cast<std::size_t>(previousTo)) * 12
+           + static_cast<std::size_t>(movingPiece - 1)) * 64
+           + static_cast<std::size_t>(target);
+}
 inline bool onBoard(int file, int rank) { return file >= 0 && file < 8 && rank >= 0 && rank < 8; }
 inline int popLsb(Bitboard& board) { const int square = std::countr_zero(board); board &= board - 1; return square; }
 
@@ -282,7 +292,7 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         if (c >= '1' && c <= '8') { file += c - '0'; if (file > 8) { if (error) *error = "FEN rank too wide"; return false; } continue; }
         const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         const auto found = std::find(PIECE_CHARS.begin(), PIECE_CHARS.end(), lower);
-        if (found == PIECE_CHARS.end() || file >= 8 || rank < 0) { if (error) *error = "Invalid FEN piece placement"; return false; }
+        if (found == PIECE_CHARS.end() || file >= 8) { if (error) *error = "Invalid FEN piece placement"; return false; }
         const int type = static_cast<int>(found - PIECE_CHARS.begin());
         const int side = std::isupper(static_cast<unsigned char>(c)) ? WHITE : BLACK;
         addPiece(rank * 8 + file, pieceCode(side, type));
@@ -869,7 +879,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
     const std::size_t pawnIndex = position.pawnHash_ & pawnMask;
     preparePawnHistory(position);
-    updateHistoryValue(pawnHistory_[pawnIndex].values[(movingPiece - 1) * 64 + move.to], bonus);
+    updateHistoryValue(pawnHistory_[pawnIndex].values[pieceMoveHistoryIndex(movingPiece, move.to)], bonus);
 
     if (ply >= 0 && ply < LOW_PLY_HISTORY_SIZE)
         updateHistoryValue(lowPlyHistory_[ply][side][move.from][move.to], bonus);
@@ -880,10 +890,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
         const PreviousMoveContext& context = previous[distance];
         const int previousPiece = context.pieceCode;
         if (context.move.isNull() || previousPiece <= 0 || previousPiece > 12) continue;
-        const std::size_t index = (((static_cast<std::size_t>(previousPiece - 1) * 64
-                                   + static_cast<std::size_t>(context.move.to)) * 12
-                                   + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                   + static_cast<std::size_t>(move.to));
+        const std::size_t index = continuationHistoryIndex(previousPiece, context.move.to, movingPiece, move.to);
         if (distance == 0) {
             const int kind = continuationContext(context.inCheck, context.capture);
             updateHistoryValue(continuationHistory_[static_cast<std::size_t>(kind) * CONTINUATION_TABLE_SIZE + index], bonus);
@@ -912,10 +919,7 @@ int Engine::quietHistoryScore(int side, const Move& move, int movingPiece,
     for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
         if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
-        const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
-                                   + static_cast<std::size_t>(context.move.to)) * 12
-                                   + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                   + static_cast<std::size_t>(move.to));
+        const std::size_t index = continuationHistoryIndex(context.pieceCode, context.move.to, movingPiece, move.to);
         if (distance == 0)
             score += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
         else if (distance == 1)
@@ -960,7 +964,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
     const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & pawnMask];
     if (pawnBucket.key == position.pawnHash_)
-        score += pawnBucket.values[(movingPiece - 1) * 64 + move.to];
+        score += pawnBucket.values[pieceMoveHistoryIndex(movingPiece, move.to)];
     if (ply < LOW_PLY_HISTORY_SIZE) score += lowPlyHistory_[ply][position.side_][move.from][move.to];
     return score;
 }
