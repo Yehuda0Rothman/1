@@ -116,6 +116,7 @@ public:
 
 private:
     friend class MoveGuard;
+    [[nodiscard]] bool findPseudoLegalMove(const Move& move, Move& canonical) const;
     Undo makeMoveUnchecked(const Move& move);
     void unmakeMoveUnchecked(const Move& move, const Undo& undo);
 
