@@ -19,6 +19,7 @@ constexpr std::uint8_t FLAG_CAPTURE = 1;
 constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
 constexpr std::uint8_t FLAG_DOUBLE_PAWN = 8;
+constexpr int MAX_QUIESCENCE_PLY = 24;
 constexpr int CASTLE_WHITE_KING_SIDE = 1;
 constexpr int CASTLE_WHITE_QUEEN_SIDE = 2;
 constexpr int CASTLE_BLACK_KING_SIDE = 4;
@@ -1188,7 +1189,7 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
     // A quiescence-depth cap may stop quiet positions, but never a checked side:
     // evaluating while in check would let the search stand pat without making an evasion.
-    if (ply >= MAX_PLY - 1 || (qPly >= 24 && !check)) {
+    if (ply >= MAX_PLY - 1 || (qPly >= MAX_QUIESCENCE_PLY && !check)) {
         if (!hasLegalMove(position)) return check ? -MATE_SCORE + ply : 0;
         return evaluate(position);
     }
