@@ -8,6 +8,19 @@
 
 using namespace v32;
 
+void expectRejectedFen(const std::string& fen, const char* label) {
+    Position position;
+    const std::string originalFen = position.fen();
+    const std::uint64_t originalHash = position.hash();
+    const std::uint64_t originalPawnHash = position.pawnHash();
+    std::string error;
+    if (position.setFen(fen, &error) || position.fen() != originalFen
+        || position.hash() != originalHash || position.pawnHash() != originalPawnHash || error.empty()) {
+        std::cerr << "FAIL invalid FEN changed existing position: " << label << '\n';
+        std::exit(1);
+    }
+}
+
 void expectPerft(Engine& engine, const std::string& name, const std::string& fen, int depth, std::uint64_t expected) {
     Position position(fen);
     const std::string beforeFen = position.fen();
@@ -90,45 +103,19 @@ int main() {
         return 1;
     }
 
-    const auto expectInvalidFenCounters = [](const std::string& fen, const char* name) {
-        Position invalid;
-        const std::string originalFen = invalid.fen();
-        const std::uint64_t originalHash = invalid.hash();
-        const std::uint64_t originalPawnHash = invalid.pawnHash();
-        std::string error;
-        if (invalid.setFen(fen, &error) || invalid.fen() != originalFen
-            || invalid.hash() != originalHash || invalid.pawnHash() != originalPawnHash || error.empty()) {
-            std::cerr << "FAIL invalid FEN changed existing position: " << name << '\n';
-            std::exit(1);
-        }
-    };
     const std::string counterFen = "4k3/8/8/8/8/8/8/4K3 w - - ";
-    expectInvalidFenCounters(counterFen + "23tail 17", "trailing text in halfmove");
-    expectInvalidFenCounters(counterFen + "23 17tail", "trailing text in fullmove");
-    expectInvalidFenCounters(counterFen + "-1 17", "negative halfmove");
-    expectInvalidFenCounters(counterFen + "23 0", "zero fullmove");
-    expectInvalidFenCounters(counterFen + "999999999999999999999 17", "halfmove overflow");
-    expectInvalidFenCounters(counterFen + "23 999999999999999999999", "fullmove overflow");
+    expectRejectedFen(counterFen + "23tail 17", "trailing text in halfmove");
+    expectRejectedFen(counterFen + "23 17tail", "trailing text in fullmove");
+    expectRejectedFen(counterFen + "-1 17", "negative halfmove");
+    expectRejectedFen(counterFen + "23 0", "zero fullmove");
+    expectRejectedFen(counterFen + "999999999999999999999 17", "halfmove overflow");
+    expectRejectedFen(counterFen + "23 999999999999999999999", "fullmove overflow");
     std::cout << "PASS strict FEN move-counter validation\n";
 
-    Position extraFenField;
-    std::string fenError;
-    if (extraFenField.setFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra", &fenError)) {
-        std::cerr << "FAIL FEN parser accepted a seventh field\n";
-        return 1;
-    }
+    expectRejectedFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra", "seventh FEN field");
     std::cout << "PASS FEN field count validation\n";
 
-    Position partialFen;
-    const std::string partialOriginalFen = partialFen.fen();
-    const std::uint64_t partialOriginalHash = partialFen.hash();
-    const std::uint64_t partialOriginalPawnHash = partialFen.pawnHash();
-    if (partialFen.setFen("4k3/8/8/8/8/8/8/4K3 w invalid - 0 1", &fenError)
-        || partialFen.fen() != partialOriginalFen || partialFen.hash() != partialOriginalHash
-        || partialFen.pawnHash() != partialOriginalPawnHash || fenError.empty()) {
-        std::cerr << "FAIL invalid FEN changed the previous position\n";
-        return 1;
-    }
+    expectRejectedFen("4k3/8/8/8/8/8/8/4K3 w invalid - 0 1", "invalid castling field");
     std::cout << "PASS invalid FEN preserves previous board and hash state\n";
     const auto pawnHashBefore = position.pawnHash();
     const auto undo = position.makeMove(e2e4);
@@ -306,25 +293,13 @@ int main() {
         return 1;
     }
     // FEN must describe the actual double-pawn move behind the EP target.
-    const auto expectInvalidEpFen = [](const std::string& fen, const char* name) {
-        Position invalid;
-        const std::string originalFen = invalid.fen();
-        const std::uint64_t originalHash = invalid.hash();
-        const std::uint64_t originalPawnHash = invalid.pawnHash();
-        std::string error;
-        if (invalid.setFen(fen, &error) || invalid.fen() != originalFen
-            || invalid.hash() != originalHash || invalid.pawnHash() != originalPawnHash || error.empty()) {
-            std::cerr << "FAIL invalid en-passant FEN changed position or was accepted: " << name << '\n';
-            std::exit(1);
-        }
-    };
-    expectInvalidEpFen("4k3/8/8/4p3/8/8/8/4K3 w - e5 0 1", "wrong target rank");
-    expectInvalidEpFen("4k3/8/8/8/8/8/8/4K3 w - e6 0 1", "missing double-pushed pawn");
-    expectInvalidEpFen("4k3/8/8/4n3/8/8/8/4K3 w - e6 0 1", "wrong captured piece");
-    expectInvalidEpFen("4k3/8/4N3/4p3/8/8/8/4K3 w - e6 0 1", "occupied target square");
-    expectInvalidEpFen("4k3/4N3/8/4p3/8/8/8/4K3 w - e6 0 1", "occupied pawn origin");
-    expectInvalidEpFen("4k3/8/8/4P3/8/8/8/4K3 b - e4 0 1", "wrong target rank for Black");
-    expectInvalidEpFen("4k3/8/8/8/8/8/8/K34 w - - 0 1", "adjacent empty-square counts in placement");
+    expectRejectedFen("4k3/8/8/4p3/8/8/8/4K3 w - e5 0 1", "wrong en-passant target rank");
+    expectRejectedFen("4k3/8/8/8/8/8/8/4K3 w - e6 0 1", "missing double-pushed pawn");
+    expectRejectedFen("4k3/8/8/4n3/8/8/8/4K3 w - e6 0 1", "wrong captured piece");
+    expectRejectedFen("4k3/8/4N3/4p3/8/8/8/4K3 w - e6 0 1", "occupied en-passant target");
+    expectRejectedFen("4k3/4N3/8/4p3/8/8/8/4K3 w - e6 0 1", "occupied pawn origin");
+    expectRejectedFen("4k3/8/8/4P3/8/8/8/4K3 b - e4 0 1", "wrong en-passant rank for Black");
+    expectRejectedFen("4k3/8/8/8/8/8/8/K34 w - - 0 1", "adjacent empty-square counts in placement");
 
     Position validEpWithoutCapturer("4k3/8/8/4p3/8/8/8/4K3 w - e6 0 1");
     if (validEpWithoutCapturer.fen() != "4k3/8/8/4p3/8/8/8/4K3 w - e6 0 1") {
