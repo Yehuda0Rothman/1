@@ -179,19 +179,23 @@ bool parseInt(std::string_view text, int& value) {
 
 struct SearchStopped {};
 
+} // namespace
+
 class MoveGuard {
 public:
     MoveGuard(Position& position, const Move& move)
-        : position_(position), move_(move), undo_(position.makeMove(move_)) {}
+        : position_(position), move_(move), undo_(position.makeMoveUnchecked(move_)) {}
     MoveGuard(const MoveGuard&) = delete;
     MoveGuard& operator=(const MoveGuard&) = delete;
-    ~MoveGuard() { position_.unmakeMove(move_, undo_); }
+    ~MoveGuard() { position_.unmakeMoveUnchecked(move_, undo_); }
 
 private:
     Position& position_;
     Move move_;
     Position::Undo undo_;
 };
+
+namespace {
 
 class NullMoveGuard {
 public:
@@ -539,7 +543,30 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
 }
 
 Position::Undo Position::makeMove(const Move& move) {
+    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT)
+        throw std::invalid_argument("Move square is outside the board");
+
+    const auto candidates = pseudoMoves(false);
+    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
+        return candidate.from == move.from && candidate.to == move.to
+            && candidate.promotion == move.promotion;
+    });
+    if (found == candidates.end())
+        throw std::invalid_argument("Move is not pseudo-legal in this position");
+
+    const Move canonical = *found;
+    const int movingSide = side_;
+    Undo undo = makeMoveUnchecked(canonical);
+    if (inCheck(movingSide)) {
+        unmakeMoveUnchecked(canonical, undo);
+        throw std::invalid_argument("Move leaves the moving side's king in check");
+    }
+    return undo;
+}
+
+Position::Undo Position::makeMoveUnchecked(const Move& move) {
     Undo undo;
+    undo.appliedMove = move;
     const int from = move.from, to = move.to;
     undo.movedPiece = board_[from];
     undo.oldCastling = castling_;
@@ -583,10 +610,24 @@ Position::Undo Position::makeMove(const Move& move) {
     hash_ ^= Z.castle[castling_];
     toggleEnPassantHash();
     history_.push_back(hash_);
+    undo.newHash = hash_;
     return undo;
 }
 
 void Position::unmakeMove(const Move& move, const Undo& undo) {
+    const Move& applied = undo.appliedMove;
+    if (move.from != applied.from || move.to != applied.to
+        || move.promotion != applied.promotion
+        || !isValidPieceCode(undo.movedPiece)
+        || (undo.capturedPiece && (!isValidPieceCode(undo.capturedPiece)
+            || undo.capturedSquare < 0 || undo.capturedSquare >= BOARD_SQUARE_COUNT))
+        || hash_ != undo.newHash) {
+        throw std::invalid_argument("Undo does not match the supplied move and current position");
+    }
+    unmakeMoveUnchecked(applied, undo);
+}
+
+void Position::unmakeMoveUnchecked(const Move& move, const Undo& undo) {
     if (!history_.empty()) history_.pop_back();
     side_ ^= 1;
     const int from = move.from, to = move.to;
