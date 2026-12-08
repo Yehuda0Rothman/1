@@ -885,6 +885,26 @@ void Engine::clearHash() {
     age_ = 0;
 }
 
+void Engine::newGame() {
+    clearHash();
+    killers_ = {};
+    history_ = {};
+    pieceHistory_ = {};
+    captureHistory_ = {};
+    std::fill(continuationHistory_.begin(), continuationHistory_.end(), 0);
+    std::fill(continuation2History_.begin(), continuation2History_.end(), 0);
+    std::fill(continuation4History_.begin(), continuation4History_.end(), 0);
+    std::fill(pawnHistory_.begin(), pawnHistory_.end(), PawnHistoryBucket{});
+    correctionHistory_ = {};
+    lowPlyHistory_ = {};
+    counterMoves_ = {};
+    nodes_ = 0;
+    nodeLimit_ = 0;
+    startTime_ = {};
+    deadline_ = {};
+    resetStop();
+}
+
 void Engine::checkStop() {
     if (stop_.load(std::memory_order_relaxed)) throw SearchStopped{};
     if (nodeLimit_ && nodes_ >= nodeLimit_) throw SearchStopped{};
