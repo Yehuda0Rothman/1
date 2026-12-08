@@ -95,7 +95,7 @@ int main() {
             rejected = true;
         }
         if (!rejected) {
-            std::cerr << "FAIL moveToUci accepted invalid promotion code " << invalidPromotion << '\\n';
+            std::cerr << "FAIL moveToUci accepted invalid promotion code " << invalidPromotion << '\n';
             return 1;
         }
     }
