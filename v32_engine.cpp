@@ -1211,7 +1211,7 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
     const int originalAlpha = alpha;
     int bestScore = -INF_SCORE;
     const bool rootInCheck = position.inCheck(position.side_);
-    const TTEntry* tt = probeTT(position.hash_);
+    const TTEntry* tt = probeTT(transpositionKey(position));
     const Move ttMove = tt ? tt->move : Move{};
     orderMoves(position, moves, ttMove, SearchHistoryContext{}, 0);
     for (std::size_t index = 0; index < moves.size(); ++index) {
