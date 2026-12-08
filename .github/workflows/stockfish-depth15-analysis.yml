@@ -7,6 +7,12 @@ on:
       - "tools/analyze_stockfish.py"
       - ".github/workflows/stockfish-depth15-analysis.yml"
   workflow_dispatch:
+    inputs:
+      analyze_match:
+        description: "Run the full depth-15 analysis after ensuring Stockfish is cached"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -14,7 +20,7 @@ permissions:
 
 jobs:
   stockfish-depth15-analysis:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'analysis/stockfish-depth15' && github.event.pull_request.head.sha == 'b89c8f844d1783f8f113349030880fa06fde82ba')
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'analysis/stockfish-depth15' && github.event.pull_request.head.sha == 'b89c8f844d1783f8f113349030880fa06fde82ba') || (github.event_name == 'workflow_dispatch' && inputs.analyze_match == true)
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -74,3 +80,32 @@ jobs:
           path: stockfish-depth15/
           if-no-files-found: warn
           retention-days: 30
+
+  cache-stockfish19:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'analysis/stockfish-depth15')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Restore cached Stockfish 19
+        id: stockfish-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stockfish
+          key: stockfish-19-linux-x86-64-sf_19-v1
+
+      - name: Download Stockfish 19 only on cache miss
+        if: steps.stockfish-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stockfish"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" \
+            https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
+
+      - name: Verify cached Stockfish executable
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -exec chmod +x {} +
+          STOCKFISH="$(find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -perm /111 | head -n 1)"
+          test -n "$STOCKFISH"
+          "$STOCKFISH" <<< "quit"
