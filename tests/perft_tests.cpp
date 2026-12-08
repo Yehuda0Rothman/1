@@ -85,7 +85,7 @@ int main() {
         std::string error;
         if (invalid.setFen(fen, &error) || invalid.occupied() != 0
             || invalid.hash() != 0 || invalid.pawnHash() != 0 || error.empty()) {
-            std::cerr << "FAIL FEN parser accepted invalid move counters: " << name << '\\n';
+            std::cerr << "FAIL FEN parser accepted invalid move counters: " << name << '\n';
             std::exit(1);
         }
     };
@@ -96,7 +96,7 @@ int main() {
     expectInvalidFenCounters(counterFen + "23 0", "zero fullmove");
     expectInvalidFenCounters(counterFen + "999999999999999999999 17", "halfmove overflow");
     expectInvalidFenCounters(counterFen + "23 999999999999999999999", "fullmove overflow");
-    std::cout << "PASS strict FEN move-counter validation\\n";
+    std::cout << "PASS strict FEN move-counter validation\n";
 
     Position extraFenField;
     std::string fenError;
@@ -182,12 +182,12 @@ int main() {
     Position::Undo nullUndo;
     repetition.makeNullMove(nullUndo);
     if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 0) {
-        std::cerr << "FAIL null move changed real-game draw state\\n";
+        std::cerr << "FAIL null move changed real-game draw state\n";
         return 1;
     }
     std::vector<MoveUndo> nullBranch;
     if (!playForHistory(repetition, "e7e5", nullBranch) || repetition.repetitionCount() != 0) {
-        std::cerr << "FAIL repetition was counted inside a null-move search branch\\n";
+        std::cerr << "FAIL repetition was counted inside a null-move search branch\n";
         return 1;
     }
     for (auto it = nullBranch.rbegin(); it != nullBranch.rend(); ++it)
@@ -195,10 +195,10 @@ int main() {
     repetition.unmakeNullMove(nullUndo);
     if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 2
         || repetition.fen() != fenBeforeNull || repetition.hash() != hashBeforeNull) {
-        std::cerr << "FAIL null-move rollback did not restore the original position\\n";
+        std::cerr << "FAIL null-move rollback did not restore the original position\n";
         return 1;
     }
-    std::cout << "PASS synthetic null moves do not affect repetition or 50-move history\\n";
+    std::cout << "PASS synthetic null moves do not affect repetition or 50-move history\n";
 
     for (const char* uci : knightCycle) {
         if (!playForHistory(repetition, uci, speculativeLine)) {
@@ -214,16 +214,16 @@ int main() {
     for (auto it = speculativeLine.rbegin(); it != speculativeLine.rend(); ++it)
         repetition.unmakeMove(it->move, it->undo);
     if (repetition.repetitionCount() != 2) {
-        std::cerr << "FAIL speculative branch history was not removed by unmakeMove\\n";
+        std::cerr << "FAIL speculative branch history was not removed by unmakeMove\n";
         return 1;
     }
     for (auto it = actualLine.rbegin(); it != actualLine.rend(); ++it)
         repetition.unmakeMove(it->move, it->undo);
     if (repetition.repetitionCount() != 1) {
-        std::cerr << "FAIL repetition history did not return to the initial position\\n";
+        std::cerr << "FAIL repetition history did not return to the initial position\n";
         return 1;
     }
-    std::cout << "PASS threefold repetition in speculative line and history rollback\\n";
+    std::cout << "PASS threefold repetition in speculative line and history rollback\n";
 
     Position walk(start);
     std::vector<MoveUndo> played;
