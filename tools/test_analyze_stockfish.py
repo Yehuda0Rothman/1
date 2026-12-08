@@ -2,6 +2,7 @@ import unittest
 import chess
 import chess.engine
 from analyze_stockfish import classify, format_eval, split_score
+from review_stockfish_transitions import comparison_cp_loss
 
 class ScoreTests(unittest.TestCase):
     def test_cp(self):
@@ -21,6 +22,15 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(classify(100,None,None,False),"mistake")
         self.assertEqual(classify(200,None,None,False),"blunder")
         self.assertEqual(classify(-60,None,None,True),"good")
+    def test_depth20_same_move_has_zero_loss(self):
+        self.assertEqual(comparison_cp_loss(768, -1200, True), 0)
+
+    def test_depth20_different_move_cp_loss(self):
+        self.assertEqual(comparison_cp_loss(800, 250, False), 550)
+
+    def test_depth20_mate_cannot_be_fake_cp_loss(self):
+        self.assertIsNone(comparison_cp_loss(None, -200, False))
+
     def test_mate_transitions(self):
         self.assertEqual(classify(None,None,-5,False),"possible_mate_blunder")
         self.assertEqual(classify(None,None,-5,True),"mate_found_after_best_move")

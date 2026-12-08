@@ -48,10 +48,10 @@ def write_csv(path, rows):
 def deep_review(engine, rows, depth, top):
     cp = [r for r in rows if r["eval_loss_cp"] != "" and int(r["eval_loss_cp"]) >= 100]
     cp.sort(key=lambda r: int(r["eval_loss_cp"]), reverse=True)
-    mates = [r for r in rows if r["classification"] in {"possible_mate_blunder","missed_forced_mate","mate_swing"}]
+    mates = [r for r in rows if r["classification"] in {"possible_mate_blunder","missed_forced_mate","mate_swing","mate_found_after_best_move"}]
     chosen = cp[:top]; seen = {(r["game"],r["ply"]) for r in chosen}
     for r in mates:
-        if (r["game"],r["ply"]) not in seen and len(chosen) < top+20:
+        if (r["game"],r["ply"]) not in seen:
             chosen.append(r); seen.add((r["game"],r["ply"]))
     out = []
     for i, r in enumerate(chosen, 1):
@@ -61,14 +61,17 @@ def deep_review(engine, rows, depth, top):
         played = engine.analyse(b, lim, root_moves=[move])
         bc,bm = split_score(best["score"], b.turn); pc,pm = split_score(played["score"], b.turn)
         bestmove = best.get("pv",[None])[0]
+        same_move = bestmove == move
+        review_loss = 0 if same_move else (None if bc is None or pc is None else bc-pc)
         out.append({
             "game":r["game"],"opening":r["opening"],"ply":r["ply"],"move_number":r["move_number"],
             "player":r["player"],"color":r["color"],"played_move":r["move"],
             "depth15_best":r["stockfish_best"],"depth15_loss_cp":r["eval_loss_cp"],
             "depth15_classification":r["classification"],"review_depth":depth,
             "review_best_move":b.san(bestmove) if bestmove else "",
+            "review_best_move_played":int(same_move),
             "review_best_eval":format_eval(bc,bm),"review_played_eval":format_eval(pc,pm),
-            "review_loss_cp":"" if bc is None or pc is None else bc-pc,
+            "review_loss_cp":"" if review_loss is None else review_loss,
             "review_best_pv":pv_san(b,best.get("pv",[])),
             "review_played_pv":pv_san(b,played.get("pv",[]))
         })
@@ -149,14 +152,14 @@ def main():
             "mate_transitions":sum(r["loss_cp"] is None for r in rows),
             "possible_mate_blunders":sum(r["class"]=="possible_mate_blunder" for r in rows)})
     with (a.output/"summary.md").open("w",encoding="utf-8") as f:
-        f.write(f"# Stockfish {a.depth} analysis of V32 paired match\n\n- Games: {games}\n- Analyzed plies: {len(moves)}\n- Engine: {engine_name}\n- Deep review depth: {a.review_depth} ({len(reviewed)} positions)\n\n")
+        f.write(f"# Stockfish 19 analysis at depth {a.depth} of V32 paired match\n\n- Games: {games}\n- Analyzed plies: {len(moves)}\n- Engine: {engine_name}\n- Deep review depth: {a.review_depth} ({len(reviewed)} positions)\n\n")
         f.write("Mate scores are shown as M+n/M-n, never converted to centipawns. CP-loss classes are counted only when both evaluations are ordinary CP scores.\n\n")
         f.write("| Player | Moves | CP scored | Mean positive loss (cp) | Best-move rate | Inaccuracies | Mistakes | Blunders | Mate transitions |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
         for r in agg: f.write(f"| {r['player']} | {r['moves']} | {r['cp_scored']} | {r['mean_positive_loss_cp']} | {r['best_move_rate_pct']}% | {r['inaccuracies']} | {r['mistakes']} | {r['blunders']} | {r['mate_transitions']} |\n")
         top=[r for r in moves if r["eval_loss_cp"]!="" and int(r["eval_loss_cp"])>=100]
         top.sort(key=lambda r:int(r["eval_loss_cp"]),reverse=True)
         f.write("\n## Largest centipawn losses\n\n| Game | Opening | Player | Move | Best move | Loss | Best played? |\n|---:|---|---|---|---|---:|---|\n")
-        for r in top[:40]: f.write(f"| {r['game']} | {r['opening']} | {r['player']} | {r['move']} | {r['stockfish_best']} | {r['eval_loss_cp']} cp | {'yes' if r['best_move_played']=='1' else 'no'} |\n")
+        for r in top[:40]: f.write(f"| {r['game']} | {r['opening']} | {r['player']} | {r['move']} | {r['stockfish_best']} | {r['eval_loss_cp']} cp | {'yes' if r['best_move_played']==1 else 'no'} |\n")
         f.write("\n## Deeper review\n\nSee critical-move-review.csv for same-root depth-20 comparisons and SAN variations. Large losses are confirmed only when the deeper search still shows a substantial gap.\n\n")
         f.write("Thresholds: inaccuracy 50–99 cp; mistake 100–199 cp; blunder 200+ cp. Mate transitions are separate. Depth-limited evaluations can have horizon effects.\n")
     print(f"Completed {games} games / {len(moves)} plies; report: {a.output/'summary.md'}",flush=True)
