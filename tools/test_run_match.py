@@ -84,7 +84,7 @@ class UciShutdownCleanupTests(unittest.TestCase):
 
         engine.close()
 
-        process.stdin.write.assert_called_once_with(b"quit\\n")
+        process.stdin.write.assert_called_once_with(b"quit\n")
         process.terminate.assert_called_once_with()
         process.kill.assert_called_once_with()
         process.wait.assert_has_calls([call(timeout=5), call(timeout=2), call()])
