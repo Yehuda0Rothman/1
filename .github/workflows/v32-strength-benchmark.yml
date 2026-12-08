@@ -55,6 +55,42 @@ jobs:
           cmake -S candidate -B candidate/build-release -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=OFF
           cmake --build candidate/build-release --parallel 2
 
+      - name: Run 8-game same-binary self-match
+        run: |
+          set -euo pipefail
+          python candidate/tools/run_match.py \
+            --engine-a candidate/build-release/v32-engine \
+            --engine-b candidate/build-release/v32-engine \
+            --name-a "V32 self-match A" \
+            --name-b "V32 self-match B" \
+            --hash-mb 64 \
+            --nodes-per-move 50000 \
+            --max-plies 240 \
+            --opening-limit 4 \
+            --output-prefix results/v32-self-match
+
+      - name: Verify paired self-match symmetry
+        run: |
+          python3 - <<'PY'
+          import csv
+          from collections import defaultdict
+
+          paired_scores = defaultdict(list)
+          with open("results/v32-self-match.csv", newline="", encoding="utf-8") as source:
+              for row in csv.DictReader(source):
+                  paired_scores[row["opening"]].append(float(row["engine_a_points"]))
+
+          unbalanced = {
+              opening: scores
+              for opening, scores in paired_scores.items()
+              if len(scores) != 2 or abs(sum(scores) - 1.0) > 1e-9
+          }
+          if len(paired_scores) != 4 or unbalanced:
+              raise SystemExit(f"Self-match was not color-symmetric: {unbalanced or paired_scores}")
+
+          print(f"PASS: {len(paired_scores) * 2} identical-engine games were balanced by color.")
+          PY
+
       - name: Run 40-game paired-color match
         run: |
           set -euo pipefail

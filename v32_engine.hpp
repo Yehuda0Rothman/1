@@ -149,6 +149,7 @@ public:
     explicit Engine(std::size_t hashMegabytes = 32);
     void setHashSize(std::size_t hashMegabytes);
     void clearHash();
+    void newGame();
     void requestStop() { stop_.store(true, std::memory_order_relaxed); }
     void resetStop() { stop_.store(false, std::memory_order_relaxed); }
     [[nodiscard]] SearchResult search(Position position, const SearchLimits& limits);

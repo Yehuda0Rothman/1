@@ -73,7 +73,7 @@ int main() {
             stopAndJoin();
         } else if (command == "ucinewgame") {
             stopAndJoin();
-            engine.clearHash();
+            engine.newGame();
             position = Position();
         } else if (command == "setoption") {
             stopAndJoin();
