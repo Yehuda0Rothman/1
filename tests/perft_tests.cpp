@@ -109,6 +109,27 @@ int main() {
     }
     std::cout << "PASS repetition count handles the maximum FEN halfmove clock\n";
 
+    Position maximumCounters("4k3/8/8/8/8/8/8/4K3 b - - 2147483647 2147483647");
+    bool maximumMoveParsed = false;
+    const Move maximumClockMove = Position::parseUciMove("e8e7", maximumCounters, &maximumMoveParsed);
+    if (!maximumMoveParsed || !maximumCounters.isLegalMove(maximumClockMove)) {
+        std::cerr << "FAIL maximum FEN counters move setup\n";
+        return 1;
+    }
+    const Position::Undo maximumClockUndo = maximumCounters.makeMove(maximumClockMove);
+    if (maximumCounters.halfmoveClock() != 2147483647
+        || maximumCounters.fullmoveNumber() != 2147483647) {
+        std::cerr << "FAIL FEN counters overflowed at their maximum value\n";
+        return 1;
+    }
+    maximumCounters.unmakeMove(maximumClockMove, maximumClockUndo);
+    if (maximumCounters.halfmoveClock() != 2147483647
+        || maximumCounters.fullmoveNumber() != 2147483647) {
+        std::cerr << "FAIL undo did not restore maximum FEN counters\n";
+        return 1;
+    }
+    std::cout << "PASS maximum FEN counters remain safe through make/unmake\n";
+
     const std::string counterFen = "4k3/8/8/8/8/8/8/4K3 w - - ";
     expectRejectedFen(counterFen + "23tail 17", "trailing text in halfmove");
     expectRejectedFen(counterFen + "23 17tail", "trailing text in fullmove");
