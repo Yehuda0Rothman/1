@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -220,6 +221,26 @@ int main() {
     const int halfmoveBeforeNull = repetition.halfmoveClock();
     const std::string fenBeforeNull = repetition.fen();
     const auto hashBeforeNull = repetition.hash();
+    const auto expectRejectedNullUndo = [&](const Position::Undo& undo, const char* label) {
+        const std::string beforeFen = repetition.fen();
+        const std::uint64_t beforeHash = repetition.hash();
+        const std::uint64_t beforePawnHash = repetition.pawnHash();
+        const int beforeRepetitions = repetition.repetitionCount();
+        bool rejected = false;
+        try {
+            repetition.unmakeNullMove(undo);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        if (!rejected || repetition.fen() != beforeFen || repetition.hash() != beforeHash
+            || repetition.pawnHash() != beforePawnHash
+            || repetition.repetitionCount() != beforeRepetitions) {
+            std::cerr << "FAIL invalid null-move undo changed position: " << label << '\n';
+            std::exit(1);
+        }
+    };
+    Position::Undo invalidNullUndo;
+    expectRejectedNullUndo(invalidNullUndo, "default undo token");
     Position::Undo nullUndo;
     repetition.makeNullMove(nullUndo);
     if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 0) {
@@ -231,6 +252,7 @@ int main() {
         std::cerr << "FAIL repetition was counted inside a null-move search branch\n";
         return 1;
     }
+    expectRejectedNullUndo(nullUndo, "position changed after null move");
     for (auto it = nullBranch.rbegin(); it != nullBranch.rend(); ++it)
         repetition.unmakeMove(it->move, it->undo);
     repetition.unmakeNullMove(nullUndo);
@@ -239,7 +261,9 @@ int main() {
         std::cerr << "FAIL null-move rollback did not restore the original position\n";
         return 1;
     }
+    expectRejectedNullUndo(nullUndo, "reused null-move undo token");
     std::cout << "PASS synthetic null moves do not affect repetition or 50-move history\n";
+    std::cout << "PASS invalid null-move undo tokens are rejected without mutation\n";
 
     for (const char* uci : knightCycle) {
         if (!playForHistory(repetition, uci, speculativeLine)) {
