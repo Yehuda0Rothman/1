@@ -481,10 +481,11 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int promotionRank = side_ == WHITE ? 7 : 0;
         const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
-        if (!capturesOnly && to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
+        if (to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
             if (rankOf(to) == promotionRank) {
+                // Quiet promotions are tactical moves and belong in captures-only generation.
                 for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT}) moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), static_cast<std::uint8_t>(promo + 1), 0});
-            } else {
+            } else if (!capturesOnly) {
                 moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, 0});
                 const int to2 = from + step * 2;
                 if (rankOf(from) == startRank && !(occ & bit(to2)))
