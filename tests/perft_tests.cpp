@@ -85,6 +85,14 @@ int main() {
         return 1;
     }
     std::cout << "PASS complete FEN move-counter parsing\n";
+
+    Position extraFenField;
+    std::string fenError;
+    if (extraFenField.setFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra", &fenError)) {
+        std::cerr << "FAIL FEN parser accepted a seventh field\n";
+        return 1;
+    }
+    std::cout << "PASS FEN field count validation\n";
     const auto pawnHashBefore = position.pawnHash();
     const auto undo = position.makeMove(e2e4);
     if (position.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {
