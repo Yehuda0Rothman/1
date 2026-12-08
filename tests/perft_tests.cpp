@@ -41,6 +41,42 @@ void expectPerft(Engine& engine, const std::string& name, const std::string& fen
 }
 
 int main() {
+    Position accessorChecks;
+    if (accessorChecks.kingSquare(WHITE) != 4 || accessorChecks.kingSquare(BLACK) != 60
+        || accessorChecks.pieceAt(4) != KING + 1
+        || accessorChecks.occupancy(WHITE) == 0
+        || accessorChecks.pieces(WHITE, KING) == 0
+        || accessorChecks.isSquareAttacked(4, BLACK)
+        || accessorChecks.inCheck(WHITE) || accessorChecks.inCheck(BLACK)) {
+        std::cerr << "FAIL public board accessors returned incorrect valid values\n";
+        return 1;
+    }
+    const auto expectRejectedAccessor = [](auto&& operation, const char* label) {
+        bool rejected = false;
+        try {
+            operation();
+        } catch (const std::out_of_range&) {
+            rejected = true;
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        if (!rejected) {
+            std::cerr << "FAIL public accessor accepted invalid input: " << label << '\n';
+            std::exit(1);
+        }
+    };
+    expectRejectedAccessor([&] { (void)accessorChecks.pieceAt(-1); }, "negative square");
+    expectRejectedAccessor([&] { (void)accessorChecks.pieceAt(64); }, "square 64");
+    expectRejectedAccessor([&] { (void)accessorChecks.kingSquare(2); }, "invalid king side");
+    expectRejectedAccessor([&] { (void)accessorChecks.pieces(-1, PAWN); }, "invalid piece side");
+    expectRejectedAccessor([&] { (void)accessorChecks.pieces(WHITE, PIECE_TYPE_COUNT); }, "invalid piece type");
+    expectRejectedAccessor([&] { (void)accessorChecks.occupancy(2); }, "invalid occupancy side");
+    expectRejectedAccessor([&] { (void)accessorChecks.isSquareAttacked(-1, BLACK); }, "negative attack square");
+    expectRejectedAccessor([&] { (void)accessorChecks.isSquareAttacked(64, WHITE); }, "attack square 64");
+    expectRejectedAccessor([&] { (void)accessorChecks.isSquareAttacked(4, 2); }, "invalid attacking side");
+    expectRejectedAccessor([&] { (void)accessorChecks.inCheck(-1); }, "invalid check side");
+    std::cout << "PASS public position accessors reject invalid indexes and sides\n";
+
     const std::string start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     const std::string kiwipete = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
     const std::string position3 = "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1";

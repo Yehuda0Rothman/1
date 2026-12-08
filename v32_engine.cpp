@@ -456,6 +456,10 @@ std::string Position::fen() const {
 }
 
 bool Position::isSquareAttacked(int square, int bySide) const {
+    if (square < 0 || square >= BOARD_SQUARE_COUNT)
+        throw std::out_of_range("Attack square is outside the board");
+    if (bySide != WHITE && bySide != BLACK) throw std::invalid_argument("Invalid attacking side");
+
     // Reverse pawn attacks: find attacking pawns directly from the target square.
     if (pawnAttacks(square, bySide ^ 1) & pieces_[bySide][PAWN]) return true;
     if (knightAttacks(square) & pieces_[bySide][KNIGHT]) return true;
@@ -467,6 +471,7 @@ bool Position::isSquareAttacked(int square, int bySide) const {
 }
 
 bool Position::inCheck(int side) const {
+    if (side != WHITE && side != BLACK) throw std::invalid_argument("Invalid side");
     return isSquareAttacked(kingSquare_[side], side ^ 1);
 }
 

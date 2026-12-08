@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 namespace v32 {
@@ -74,11 +75,25 @@ public:
     [[nodiscard]] std::uint64_t pawnHash() const { return pawnHash_; }
     [[nodiscard]] int halfmoveClock() const { return halfmove_; }
     [[nodiscard]] int fullmoveNumber() const { return fullmove_; }
-    [[nodiscard]] int kingSquare(int side) const { return kingSquare_[side]; }
-    [[nodiscard]] Bitboard pieces(int side, int type) const { return pieces_[side][type]; }
-    [[nodiscard]] Bitboard occupancy(int side) const { return occupancy_[side]; }
+    [[nodiscard]] int kingSquare(int side) const {
+        if (side != WHITE && side != BLACK) throw std::invalid_argument("Invalid side");
+        return kingSquare_[side];
+    }
+    [[nodiscard]] Bitboard pieces(int side, int type) const {
+        if (side != WHITE && side != BLACK) throw std::invalid_argument("Invalid side");
+        if (type < PAWN || type > KING) throw std::out_of_range("Piece type is outside the valid range");
+        return pieces_[side][type];
+    }
+    [[nodiscard]] Bitboard occupancy(int side) const {
+        if (side != WHITE && side != BLACK) throw std::invalid_argument("Invalid side");
+        return occupancy_[side];
+    }
     [[nodiscard]] Bitboard occupied() const { return occupancy_[WHITE] | occupancy_[BLACK]; }
-    [[nodiscard]] int pieceAt(int square) const { return board_[square]; }
+    [[nodiscard]] int pieceAt(int square) const {
+        if (square < 0 || square >= BOARD_SQUARE_COUNT)
+            throw std::out_of_range("Square is outside the board");
+        return board_[square];
+    }
 
     [[nodiscard]] bool isSquareAttacked(int square, int bySide) const;
     [[nodiscard]] bool inCheck(int side) const;
