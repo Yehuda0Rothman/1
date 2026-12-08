@@ -9,6 +9,10 @@ on:
       - ".github/workflows/stockfish-depth15-analysis.yml"
   push:
     branches: [main]
+    paths:
+      - "tools/analyze_stockfish.py"
+      - "tools/test_analyze_stockfish.py"
+      - ".github/workflows/stockfish-depth15-analysis.yml"
   workflow_dispatch:
     inputs:
       analyze_match:
@@ -33,7 +37,7 @@ jobs:
 
   stockfish-depth15-analysis:
     needs: test-analyzer
-    if: github.event_name == 'workflow_dispatch' && inputs.analyze_match == true
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.analyze_match == true)
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
