@@ -1,233 +1,166 @@
 #!/usr/bin/env python3
-"""Analyze every played position in the V32 paired match with Stockfish."""
+"""Stockfish analysis of played positions; mate scores stay separate from centipawns."""
 from __future__ import annotations
-
-import argparse
-import csv
-import statistics
+import argparse, csv, statistics
 from collections import defaultdict
 from pathlib import Path
+import chess, chess.engine, chess.pgn
 
-import chess
-import chess.engine
-import chess.pgn
+def split_score(pov_score, color):
+    score = pov_score.pov(color)
+    mate = score.mate()
+    return (None, int(mate)) if mate is not None else (score.score(), None)
 
-MATE_SCORE = 30_000
+def format_eval(cp, mate):
+    return f"M{mate:+d}" if mate is not None else ("n/a" if cp is None else f"{cp / 100:+.2f}")
 
+def classify(loss, before_mate, after_mate, best_played):
+    if loss is not None:
+        if loss >= 200: return "blunder"
+        if loss >= 100: return "mistake"
+        if loss >= 50: return "inaccuracy"
+        if loss <= -50: return "good"
+        return "best_or_close"
+    if before_mate is not None:
+        if before_mate > 0 and after_mate is None: return "missed_forced_mate"
+        if before_mate > 0 and after_mate is not None and after_mate < 0: return "mate_swing"
+        if before_mate < 0 and after_mate is not None and after_mate < 0: return "already_mated_position"
+        if before_mate < 0: return "escaped_mate"
+        if before_mate > 0 and after_mate is not None and after_mate > 0: return "mate_still_forced"
+    if after_mate is not None and after_mate < 0:
+        return "mate_found_after_best_move" if best_played else "possible_mate_blunder"
+    if after_mate is not None and after_mate > 0: return "forced_mate_found"
+    return "mate_transition_unclassified"
 
-def score_cp(pov_score: chess.engine.PovScore, color: chess.Color) -> int:
-    value = pov_score.pov(color).score(mate_score=MATE_SCORE)
-    return 0 if value is None else int(value)
+def pv_san(board, pv, n=14):
+    b, out = board.copy(), []
+    for move in pv[:n]:
+        if move not in b.legal_moves: break
+        out.append(b.san(move)); b.push(move)
+    return " ".join(out)
 
-
-def classify(loss: int, mate_related: bool) -> str:
-    if mate_related and loss >= 100:
-        return "blunder"
-    if loss >= 200:
-        return "blunder"
-    if loss >= 100:
-        return "mistake"
-    if loss >= 50:
-        return "inaccuracy"
-    if loss <= -50:
-        return "good"
-    return "best_or_close"
-
-
-def fmt_score(value: int) -> str:
-    if value >= MATE_SCORE:
-        return "mate+"
-    if value <= -MATE_SCORE:
-        return "mate-"
-    return f"{value / 100:+.2f}"
-
-
-def write_csv(path: Path, rows: list[dict]) -> None:
+def write_csv(path, rows):
     if not rows:
-        return
-    with path.open("w", newline="", encoding="utf-8") as output:
-        writer = csv.DictWriter(output, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
+        path.write_text("", encoding="utf-8"); return
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 
+def deep_review(engine, rows, depth, top):
+    cp = [r for r in rows if r["eval_loss_cp"] != "" and int(r["eval_loss_cp"]) >= 100]
+    cp.sort(key=lambda r: int(r["eval_loss_cp"]), reverse=True)
+    mates = [r for r in rows if r["classification"] in {"possible_mate_blunder","missed_forced_mate","mate_swing"}]
+    chosen = cp[:top]; seen = {(r["game"],r["ply"]) for r in chosen}
+    for r in mates:
+        if (r["game"],r["ply"]) not in seen and len(chosen) < top+20:
+            chosen.append(r); seen.add((r["game"],r["ply"]))
+    out = []
+    for i, r in enumerate(chosen, 1):
+        b = chess.Board(r["fen_before"]); move = chess.Move.from_uci(r["uci"])
+        lim = chess.engine.Limit(depth=depth)
+        best = engine.analyse(b, lim)
+        played = engine.analyse(b, lim, root_moves=[move])
+        bc,bm = split_score(best["score"], b.turn); pc,pm = split_score(played["score"], b.turn)
+        bestmove = best.get("pv",[None])[0]
+        out.append({
+            "game":r["game"],"opening":r["opening"],"ply":r["ply"],"move_number":r["move_number"],
+            "player":r["player"],"color":r["color"],"played_move":r["move"],
+            "depth15_best":r["stockfish_best"],"depth15_loss_cp":r["eval_loss_cp"],
+            "depth15_classification":r["classification"],"review_depth":depth,
+            "review_best_move":b.san(bestmove) if bestmove else "",
+            "review_best_eval":format_eval(bc,bm),"review_played_eval":format_eval(pc,pm),
+            "review_loss_cp":"" if bc is None or pc is None else bc-pc,
+            "review_best_pv":pv_san(b,best.get("pv",[])),
+            "review_played_pv":pv_san(b,played.get("pv",[]))
+        })
+        print(f"Deep review {i}/{len(chosen)}: game {r['game']} ply {r['ply']}",flush=True)
+    return out
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pgn", type=Path, required=True)
-    parser.add_argument("--engine", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("stockfish-depth15"))
-    parser.add_argument("--depth", type=int, default=15)
-    parser.add_argument("--threads", type=int, default=2)
-    parser.add_argument("--hash", type=int, default=256)
-    args = parser.parse_args()
-
-    args.output.mkdir(parents=True, exist_ok=True)
-    move_rows: list[dict] = []
-    game_rows: list[dict] = []
-    player_rows: dict[str, list[dict]] = defaultdict(list)
-    game_count = 0
-
-    engine = chess.engine.SimpleEngine.popen_uci(str(args.engine.resolve()), timeout=600)
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--pgn",type=Path,required=True); p.add_argument("--engine",type=Path,required=True)
+    p.add_argument("--output",type=Path,default=Path("stockfish-depth15"))
+    p.add_argument("--depth",type=int,default=15); p.add_argument("--threads",type=int,default=2)
+    p.add_argument("--hash",type=int,default=512); p.add_argument("--review-depth",type=int,default=20)
+    p.add_argument("--review-top",type=int,default=30); a=p.parse_args()
+    a.output.mkdir(parents=True,exist_ok=True)
+    moves=[]; game_rows=[]; player_rows=defaultdict(list); games=0
+    engine=chess.engine.SimpleEngine.popen_uci(str(a.engine.resolve()),timeout=600)
     try:
-        engine.configure({"Threads": args.threads, "Hash": args.hash})
-        print(f"Engine: {engine.id.get('name', 'Stockfish')}", flush=True)
-        print(f"Settings: depth={args.depth}, threads={args.threads}, hash={args.hash} MB", flush=True)
-
-        with args.pgn.open("r", encoding="utf-8") as pgn_file:
-            while game := chess.pgn.read_game(pgn_file):
-                game_count += 1
-                white = game.headers.get("White", "White")
-                black = game.headers.get("Black", "Black")
-                opening = game.headers.get("Opening", "Unknown")
-                result = game.headers.get("Result", "*")
-                termination = game.headers.get("Termination", "")
-                board = game.board()
-                pre_info = engine.analyse(board, chess.engine.Limit(depth=args.depth))
-                depth_samples: list[int] = []
-                loss_samples: dict[str, list[int]] = defaultdict(list)
-                counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-                ply_count = 0
-
+        engine.configure({"Threads":a.threads,"Hash":a.hash})
+        # Save metadata before engine.quit(), otherwise engine.id raises EngineTerminatedError.
+        engine_name=engine.id.get("name","Stockfish")
+        print(f"Engine: {engine_name}; depth={a.depth}; threads={a.threads}; hash={a.hash} MB",flush=True)
+        with a.pgn.open(encoding="utf-8") as f:
+            while game:=chess.pgn.read_game(f):
+                games+=1; white=game.headers.get("White","White"); black=game.headers.get("Black","Black")
+                opening=game.headers.get("Opening","Unknown"); board=game.board()
+                pre=engine.analyse(board,chess.engine.Limit(depth=a.depth))
+                per_game=defaultdict(list); losses=defaultdict(list); ply=0
                 for move in game.mainline_moves():
-                    ply_count += 1
-                    mover = board.turn
-                    player = white if mover == chess.WHITE else black
-                    san = board.san(move)
-                    before_cp = score_cp(pre_info["score"], mover)
-                    best_move = pre_info.get("pv", [None])[0]
-                    best_uci = best_move.uci() if best_move else ""
-                    best_san = board.san(best_move) if best_move and best_move in board.legal_moves else ""
-                    before_depth = int(pre_info.get("depth", 0))
-                    depth_samples.append(before_depth)
-
-                    board.push(move)
-                    post_info = engine.analyse(board, chess.engine.Limit(depth=args.depth))
-                    after_cp = score_cp(post_info["score"], mover)
-                    after_depth = int(post_info.get("depth", 0))
-                    depth_samples.append(after_depth)
-
-                    loss = before_cp - after_cp
-                    mate_related = abs(before_cp) >= MATE_SCORE or abs(after_cp) >= MATE_SCORE
-                    severity = classify(loss, mate_related)
-                    player_rows[player].append({
-                        "loss_cp": loss,
-                        "best_match": move == best_move,
-                        "severity": severity,
-                        "color": "White" if mover == chess.WHITE else "Black",
+                    ply+=1; color=board.turn; player=white if color else black
+                    san=board.san(move); fen=board.fen()
+                    bcp,bmate=split_score(pre["score"],color); bestmove=pre.get("pv",[None])[0]
+                    bestsan=board.san(bestmove) if bestmove and bestmove in board.legal_moves else ""
+                    bestplayed=move==bestmove; db=int(pre.get("depth",0))
+                    board.push(move); post=engine.analyse(board,chess.engine.Limit(depth=a.depth))
+                    acp,amate=split_score(post["score"],color); da=int(post.get("depth",0))
+                    loss=bcp-acp if bcp is not None and acp is not None else None
+                    cls=classify(loss,bmate,amate,bestplayed)
+                    row={"loss_cp":loss,"best":bestplayed,"class":cls}
+                    per_game[player].append(row); player_rows[player].append(row)
+                    if loss is not None: losses[player].append(max(0,loss))
+                    moves.append({
+                        "game":games,"opening":opening,"ply":ply,"move_number":(ply+1)//2,
+                        "color":"White" if color else "Black","player":player,"move":san,"uci":move.uci(),
+                        "stockfish_best":bestsan,"stockfish_best_uci":bestmove.uci() if bestmove else "",
+                        "best_move_played":int(bestplayed),"eval_before":format_eval(bcp,bmate),
+                        "eval_after":format_eval(acp,amate),"eval_before_cp":"" if bcp is None else bcp,
+                        "eval_after_cp":"" if acp is None else acp,"eval_before_mate":"" if bmate is None else bmate,
+                        "eval_after_mate":"" if amate is None else amate,"eval_loss_cp":"" if loss is None else loss,
+                        "classification":cls,"depth_before":db,"depth_after":da,
+                        "pv_before":pv_san(chess.Board(fen),pre.get("pv",[])),
+                        "pv_after":pv_san(board,post.get("pv",[])),"fen_before":fen,"fen_after":board.fen()
                     })
-                    loss_samples[player].append(loss)
-                    counts[player][severity] += 1
-                    move_rows.append({
-                        "game": game_count,
-                        "opening": opening,
-                        "ply": ply_count,
-                        "move_number": (ply_count + 1) // 2,
-                        "color": "White" if mover == chess.WHITE else "Black",
-                        "player": player,
-                        "move": san,
-                        "uci": move.uci(),
-                        "stockfish_best": best_san,
-                        "stockfish_best_uci": best_uci,
-                        "best_move_played": int(move == best_move),
-                        "eval_before_pov_mover": fmt_score(before_cp),
-                        "eval_after_pov_mover": fmt_score(after_cp),
-                        "eval_loss_cp": loss,
-                        "classification": severity,
-                        "depth_before": before_depth,
-                        "depth_after": after_depth,
-                        "pv_before": " ".join(m.uci() for m in pre_info.get("pv", [])),
-                        "pv_after": " ".join(m.uci() for m in post_info.get("pv", [])),
-                    })
-                    pre_info = post_info
-
-                for player in (white, black):
-                    samples = loss_samples[player]
-                    if not samples:
-                        continue
-                    game_rows.append({
-                        "game": game_count,
-                        "opening": opening,
-                        "player": player,
-                        "color": "White" if player == white else "Black",
-                        "result": result,
-                        "termination": termination,
-                        "moves": len(samples),
-                        "mean_loss_cp": round(statistics.mean(max(0, x) for x in samples), 1),
-                        "median_loss_cp": round(statistics.median(samples), 1),
-                        "inaccuracies": counts[player]["inaccuracy"],
-                        "mistakes": counts[player]["mistake"],
-                        "blunders": counts[player]["blunder"],
-                        "best_move_rate_pct": round(
-                            100 * sum(1 for row in player_rows[player][-len(samples):] if row["best_match"]) / len(samples), 1
-                        ),
-                    })
-
-                if game_count % 5 == 0:
-                    print(f"Analyzed {game_count}/40 games ({len(move_rows)} plies)", flush=True)
+                    pre=post
+                for player, rows in per_game.items():
+                    vals=losses[player]
+                    game_rows.append({"game":games,"opening":opening,"player":player,
+                        "moves":len(rows),"cp_scored_moves":sum(x["loss_cp"] is not None for x in rows),
+                        "mean_positive_loss_cp":round(statistics.mean(vals),1) if vals else 0,
+                        "inaccuracies":sum(x["class"]=="inaccuracy" for x in rows),
+                        "mistakes":sum(x["class"]=="mistake" for x in rows),
+                        "blunders":sum(x["class"]=="blunder" for x in rows),
+                        "mate_transitions":sum(x["loss_cp"] is None for x in rows),
+                        "best_move_rate_pct":round(100*sum(x["best"] for x in rows)/len(rows),1)})
+                if games%5==0: print(f"Analyzed {games}/40 games ({len(moves)} plies)",flush=True)
+        reviewed=deep_review(engine,moves,a.review_depth,a.review_top)
     finally:
         engine.quit()
-
-    write_csv(args.output / "moves.csv", move_rows)
-    write_csv(args.output / "game-player-summary.csv", game_rows)
-
-    aggregate = []
-    for player, rows in sorted(player_rows.items()):
-        losses = [max(0, row["loss_cp"]) for row in rows]
-        raw_losses = [row["loss_cp"] for row in rows]
-        aggregate.append({
-            "player": player,
-            "moves": len(rows),
-            "mean_positive_loss_cp": round(statistics.mean(losses), 1) if losses else 0,
-            "median_signed_loss_cp": round(statistics.median(raw_losses), 1) if raw_losses else 0,
-            "best_move_rate_pct": round(100 * sum(row["best_match"] for row in rows) / len(rows), 1),
-            "inaccuracies_50_99": sum(row["severity"] == "inaccuracy" for row in rows),
-            "mistakes_100_199": sum(row["severity"] == "mistake" for row in rows),
-            "blunders_200_plus": sum(row["severity"] == "blunder" for row in rows),
-        })
-
-    summary_path = args.output / "summary.md"
-    with summary_path.open("w", encoding="utf-8") as output:
-        output.write(f"# Stockfish {args.depth} analysis of V32 paired match\n\n")
-        output.write(f"- Games: {game_count}\n- Analyzed plies: {len(move_rows)}\n")
-        output.write(f"- Engine: {engine.id.get('name', 'Stockfish 19')}\n")
-        output.write(f"- Search depth: {args.depth}\n- Threads: {args.threads}\n- Hash: {args.hash} MB\n\n")
-        output.write("## Aggregate player statistics\n\n")
-        output.write("| Player | Moves | Mean positive loss (cp) | Best move rate | Inaccuracies | Mistakes | Blunders |\n")
-        output.write("|---|---:|---:|---:|---:|---:|---:|\n")
-        for row in aggregate:
-            output.write(
-                f"| {row['player']} | {row['moves']} | {row['mean_positive_loss_cp']} | "
-                f"{row['best_move_rate_pct']}% | {row['inaccuracies_50_99']} | "
-                f"{row['mistakes_100_199']} | {row['blunders_200_plus']} |\n"
-            )
-
-        notable = [r for r in move_rows if r["eval_loss_cp"] >= 100]
-        notable.sort(key=lambda r: r["eval_loss_cp"], reverse=True)
-        output.write("\n## Largest evaluation losses\n\n")
-        output.write("| Game | Opening | Player | Move | Stockfish best | Loss | Classification |\n")
-        output.write("|---:|---|---|---|---|---:|---|\n")
-        for row in notable[:40]:
-            output.write(
-                f"| {row['game']} | {row['opening']} | {row['player']} | "
-                f"{row['move']} | {row['stockfish_best']} | {row['eval_loss_cp']} cp | "
-                f"{row['classification']} |\n"
-            )
-
-        output.write("\n## Per-player notes\n\n")
-        for row in aggregate:
-            output.write(
-                f"- **{row['player']}**: {row['moves']} moves, {row['mean_positive_loss_cp']} cp "
-                f"average positive loss per move, {row['best_move_rate_pct']}% of Stockfish's "
-                f"top choices played, {row['inaccuracies_50_99']} inaccuracies, "
-                f"{row['mistakes_100_199']} mistakes and {row['blunders_200_plus']} blunders.\n"
-            )
-
-    print(f"Completed: {game_count} games, {len(move_rows)} plies", flush=True)
-    for row in aggregate:
-        print(row, flush=True)
-    print(f"Report: {summary_path}", flush=True)
+    write_csv(a.output/"moves.csv",moves); write_csv(a.output/"game-player-summary.csv",game_rows)
+    write_csv(a.output/"critical-move-review.csv",reviewed)
+    agg=[]
+    for player,rows in sorted(player_rows.items()):
+        cr=[r for r in rows if r["loss_cp"] is not None]; vals=[max(0,r["loss_cp"]) for r in cr]
+        agg.append({"player":player,"moves":len(rows),"cp_scored":len(cr),
+            "mean_positive_loss_cp":round(statistics.mean(vals),1) if vals else 0,
+            "best_move_rate_pct":round(100*sum(r["best"] for r in rows)/len(rows),1),
+            "inaccuracies":sum(r["class"]=="inaccuracy" for r in rows),
+            "mistakes":sum(r["class"]=="mistake" for r in rows),"blunders":sum(r["class"]=="blunder" for r in rows),
+            "mate_transitions":sum(r["loss_cp"] is None for r in rows),
+            "possible_mate_blunders":sum(r["class"]=="possible_mate_blunder" for r in rows)})
+    with (a.output/"summary.md").open("w",encoding="utf-8") as f:
+        f.write(f"# Stockfish {a.depth} analysis of V32 paired match\n\n- Games: {games}\n- Analyzed plies: {len(moves)}\n- Engine: {engine_name}\n- Deep review depth: {a.review_depth} ({len(reviewed)} positions)\n\n")
+        f.write("Mate scores are shown as M+n/M-n, never converted to centipawns. CP-loss classes are counted only when both evaluations are ordinary CP scores.\n\n")
+        f.write("| Player | Moves | CP scored | Mean positive loss (cp) | Best-move rate | Inaccuracies | Mistakes | Blunders | Mate transitions |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
+        for r in agg: f.write(f"| {r['player']} | {r['moves']} | {r['cp_scored']} | {r['mean_positive_loss_cp']} | {r['best_move_rate_pct']}% | {r['inaccuracies']} | {r['mistakes']} | {r['blunders']} | {r['mate_transitions']} |\n")
+        top=[r for r in moves if r["eval_loss_cp"]!="" and int(r["eval_loss_cp"])>=100]
+        top.sort(key=lambda r:int(r["eval_loss_cp"]),reverse=True)
+        f.write("\n## Largest centipawn losses\n\n| Game | Opening | Player | Move | Best move | Loss | Best played? |\n|---:|---|---|---|---|---:|---|\n")
+        for r in top[:40]: f.write(f"| {r['game']} | {r['opening']} | {r['player']} | {r['move']} | {r['stockfish_best']} | {r['eval_loss_cp']} cp | {'yes' if r['best_move_played']=='1' else 'no'} |\n")
+        f.write("\n## Deeper review\n\nSee critical-move-review.csv for same-root depth-20 comparisons and SAN variations. Large losses are confirmed only when the deeper search still shows a substantial gap.\n\n")
+        f.write("Thresholds: inaccuracy 50–99 cp; mistake 100–199 cp; blunder 200+ cp. Mate transitions are separate. Depth-limited evaluations can have horizon effects.\n")
+    print(f"Completed {games} games / {len(moves)} plies; report: {a.output/'summary.md'}",flush=True)
+    for r in agg: print(r,flush=True)
     return 0
 
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__=="__main__": raise SystemExit(main())
