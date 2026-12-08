@@ -46,8 +46,6 @@ class UciEngine:
             stderr=subprocess.DEVNULL, bufsize=0,
         )
         self.pending = b""
-        self.experience_hits_total = 0
-        self.experience_hits_game = 0
         self.send("uci")
         self.wait_for("uciok", 20)
         self.send(f"setoption name Hash value {hash_mb}")
@@ -92,7 +90,6 @@ class UciEngine:
         raise TimeoutError(f"{self.name} did not send {expected}")
 
     def new_game(self) -> None:
-        self.experience_hits_game = 0
         self.send("ucinewgame")
         self.send("isready")
         self.wait_for("readyok", 15)
@@ -104,13 +101,6 @@ class UciEngine:
         deadline = time.monotonic() + max(15.0, movetime_ms / 1000 * 20)
         while time.monotonic() < deadline:
             line = self.read_line(max(0.01, deadline - time.monotonic()))
-            if line.startswith("info string experience hits "):
-                try:
-                    hits = int(line.rsplit(" ", 1)[1])
-                except ValueError:
-                    hits = 0
-                self.experience_hits_total += hits
-                self.experience_hits_game += hits
             if line.startswith("bestmove "):
                 token = line.split()[1]
                 return None if token == "0000" else chess.Move.from_uci(token)
@@ -232,8 +222,6 @@ def play(args) -> dict:
                     "engine_b_total": score_b,
                     "termination": termination,
                     "plies": len(board.move_stack),
-                    "engine_a_experience_hits_game": engine_a.experience_hits_game,
-                    "engine_b_experience_hits_game": engine_b.experience_hits_game,
                 })
                 with pgn_path.open("a", encoding="utf-8") as output:
                     exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
@@ -260,8 +248,6 @@ def play(args) -> dict:
         "engine_a_wins": sum(row["engine_a_points"] == 1 for row in rows),
         "draws": sum(row["engine_a_points"] == 0.5 for row in rows),
         "engine_a_losses": sum(row["engine_a_points"] == 0 for row in rows),
-        "engine_a_experience_hits_total": engine_a.experience_hits_total,
-        "engine_b_experience_hits_total": engine_b.experience_hits_total,
         "elapsed_minutes": (time.monotonic() - started) / 60.0,
         "pgn": str(pgn_path),
         "csv": str(csv_path),
