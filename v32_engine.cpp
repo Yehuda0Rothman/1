@@ -83,6 +83,11 @@ inline std::size_t continuationHistoryIndex(int previousPiece, int previousTo,
 inline bool onBoard(int file, int rank) { return file >= 0 && file < 8 && rank >= 0 && rank < 8; }
 inline int popLsb(Bitboard& board) { const int square = std::countr_zero(board); board &= board - 1; return square; }
 
+std::uint64_t nextUndoToken() {
+    static std::atomic<std::uint64_t> next{1};
+    return next.fetch_add(1, std::memory_order_relaxed);
+}
+
 std::string squareName(int square) {
     if (square < 0 || square >= BOARD_SQUARE_COUNT) return "-";
     std::string result(2, ' ');
@@ -249,6 +254,7 @@ void Position::clear() {
     fullmove_ = 1;
     hash_ = 0;
     pawnHash_ = 0;
+    stateToken_ = 0;
     history_.clear();
     nullMoveDepth_ = 0;
 }
@@ -424,6 +430,7 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         return fail("FEN must contain exactly one king per side");
     recomputeHash();
     history_.push_back(hash_);
+    stateToken_ = nextUndoToken();
     return true;
 }
 
@@ -597,6 +604,7 @@ Position::Undo Position::makeMoveUnchecked(const Move& move) {
     undo.oldHalfmove = halfmove_;
     undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
+    undo.oldStateToken = stateToken_;
 
     toggleEnPassantHash();
     hash_ ^= Z.castle[castling_];
@@ -639,6 +647,8 @@ Position::Undo Position::makeMoveUnchecked(const Move& move) {
     toggleEnPassantHash();
     history_.push_back(hash_);
     undo.newHash = hash_;
+    undo.newStateToken = nextUndoToken();
+    stateToken_ = undo.newStateToken;
     return undo;
 }
 
@@ -649,7 +659,7 @@ void Position::unmakeMove(const Move& move, const Undo& undo) {
         || !isValidPieceCode(undo.movedPiece)
         || (undo.capturedPiece && (!isValidPieceCode(undo.capturedPiece)
             || undo.capturedSquare < 0 || undo.capturedSquare >= BOARD_SQUARE_COUNT))
-        || hash_ != undo.newHash) {
+        || hash_ != undo.newHash || stateToken_ != undo.newStateToken) {
         throw std::invalid_argument("Undo does not match the supplied move and current position");
     }
     unmakeMoveUnchecked(applied, undo);
@@ -671,6 +681,7 @@ void Position::unmakeMoveUnchecked(const Move& move, const Undo& undo) {
     halfmove_ = undo.oldHalfmove;
     fullmove_ = undo.oldFullmove;
     hash_ = undo.oldHash;
+    stateToken_ = undo.oldStateToken;
 }
 
 void Position::makeNullMove(Undo& undo) {
@@ -680,6 +691,7 @@ void Position::makeNullMove(Undo& undo) {
     undo.oldEpSquare = epSquare_;
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
+    undo.oldStateToken = stateToken_;
     toggleEnPassantHash();
     epSquare_ = NO_SQUARE;
     // A null move is not a real ply: do not advance the game clocks or repetition history.
@@ -687,18 +699,21 @@ void Position::makeNullMove(Undo& undo) {
     side_ ^= 1;
     hash_ ^= Z.side;
     undo.newHash = hash_;
+    undo.newStateToken = nextUndoToken();
+    stateToken_ = undo.newStateToken;
 }
 
 void Position::unmakeNullMove(const Undo& undo) {
     if (nullMoveDepth_ == 0
         || static_cast<unsigned int>(nullMoveDepth_) != static_cast<unsigned int>(undo.oldNullMoveDepth) + 1
-        || hash_ != undo.newHash) {
+        || hash_ != undo.newHash || stateToken_ != undo.newStateToken) {
         throw std::invalid_argument("Undo does not match the active null move");
     }
     side_ ^= 1;
     epSquare_ = undo.oldEpSquare;
     hash_ = undo.oldHash;
     nullMoveDepth_ = undo.oldNullMoveDepth;
+    stateToken_ = undo.oldStateToken;
 }
 
 std::vector<Move> Position::legalMoves() {
