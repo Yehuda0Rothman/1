@@ -119,6 +119,7 @@ private:
     std::uint8_t nullMoveDepth_ = 0;
 
     void clear();
+    void togglePieceHash(int square, int pieceCode);
     void addPiece(int square, int pieceCode);
     void removePiece(int square);
     void movePiece(int from, int to);
