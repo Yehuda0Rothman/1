@@ -554,19 +554,25 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
     return moves;
 }
 
-Position::Undo Position::makeMove(const Move& move) {
-    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT)
-        throw std::invalid_argument("Move square is outside the board");
-
+bool Position::findPseudoLegalMove(const Move& move, Move& canonical) const {
+    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT) return false;
     const auto candidates = pseudoMoves(false);
     const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
         return candidate.from == move.from && candidate.to == move.to
             && candidate.promotion == move.promotion;
     });
-    if (found == candidates.end())
-        throw std::invalid_argument("Move is not pseudo-legal in this position");
+    if (found == candidates.end()) return false;
+    canonical = *found;
+    return true;
+}
 
-    const Move canonical = *found;
+Position::Undo Position::makeMove(const Move& move) {
+    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT)
+        throw std::invalid_argument("Move square is outside the board");
+
+    Move canonical;
+    if (!findPseudoLegalMove(move, canonical))
+        throw std::invalid_argument("Move is not pseudo-legal in this position");
     const int movingSide = side_;
     Undo undo = makeMoveUnchecked(canonical);
     if (inCheck(movingSide)) {
@@ -703,17 +709,12 @@ std::vector<Move> Position::legalMoves() {
 }
 
 bool Position::isLegalMove(const Move& move) {
-    // Move is public input: first find the generated pseudo-legal move so
-    // arbitrary square indexes or forged flags never reach makeMove().
-    const auto candidates = pseudoMoves(false);
-    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
-        return candidate.from == move.from && candidate.to == move.to
-            && candidate.promotion == move.promotion;
-    });
-    if (found == candidates.end()) return false;
+    // Resolve caller input to a generated move so forged flags are never trusted.
+    Move canonical;
+    if (!findPseudoLegalMove(move, canonical)) return false;
 
     const int movingSide = side_;
-    MoveGuard guard(*this, *found);
+    MoveGuard guard(*this, canonical);
     return !inCheck(movingSide);
 }
 
