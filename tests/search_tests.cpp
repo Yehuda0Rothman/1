@@ -48,5 +48,29 @@ int main() {
     }
     std::cout << "PASS node-limited search: completed depth " << interrupted.depth
               << " at " << interrupted.nodes << " nodes" << std::endl;
+
+    // isLegalMove is a public boundary: reject impossible and out-of-range
+    // caller-supplied moves without mutating the board or its hash history.
+    Position inputValidation;
+    const std::string inputFen = inputValidation.fen();
+    const std::uint64_t inputHash = inputValidation.hash();
+    const std::uint64_t inputPawnHash = inputValidation.pawnHash();
+    const int inputRepetitions = inputValidation.repetitionCount();
+    const Move coordinateOnlyE2E4{12, 28, 0, 0};
+    const Move impossibleE2E5{12, 36, 0, 0};
+    const Move fromEmptySquare{20, 28, 0, 0};
+    const Move outOfRangeSquare{255, 28, 0, 0};
+    if (!inputValidation.isLegalMove(coordinateOnlyE2E4)
+        || inputValidation.isLegalMove(impossibleE2E5)
+        || inputValidation.isLegalMove(fromEmptySquare)
+        || inputValidation.isLegalMove(outOfRangeSquare)
+        || inputValidation.fen() != inputFen
+        || inputValidation.hash() != inputHash
+        || inputValidation.pawnHash() != inputPawnHash
+        || inputValidation.repetitionCount() != inputRepetitions) {
+        std::cerr << "FAIL isLegalMove accepted invalid input or changed position state" << std::endl;
+        return 1;
+    }
+    std::cout << "PASS isLegalMove validates external moves safely" << std::endl;
     return 0;
 }
