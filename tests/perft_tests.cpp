@@ -311,8 +311,9 @@ int main() {
         return 1;
     }
     Position::Undo foreignNullUndo;
+    Position::Undo ownEpNullUndo;
     noEpNull.makeNullMove(foreignNullUndo);
-    withEpNull.makeNullMove(nullUndo);
+    withEpNull.makeNullMove(ownEpNullUndo);
     if (noEpNull.hash() != withEpNull.hash()) {
         std::cerr << "FAIL null-undo setup did not produce equal post-null hashes" << std::endl;
         return 1;
@@ -328,7 +329,7 @@ int main() {
         std::cerr << "FAIL null-move undo token from a different EP state was accepted" << std::endl;
         return 1;
     }
-    withEpNull.unmakeNullMove(nullUndo);
+    withEpNull.unmakeNullMove(ownEpNullUndo);
     noEpNull.unmakeNullMove(foreignNullUndo);
     std::cout << "PASS null-move undo tokens reject identical hashes from different FEN states" << std::endl;
 
