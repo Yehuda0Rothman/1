@@ -83,9 +83,25 @@ inline std::size_t continuationHistoryIndex(int previousPiece, int previousTo,
 inline bool onBoard(int file, int rank) { return file >= 0 && file < 8 && rank >= 0 && rank < 8; }
 inline int popLsb(Bitboard& board) { const int square = std::countr_zero(board); board &= board - 1; return square; }
 
-std::uint64_t nextUndoToken() {
-    static std::atomic<std::uint64_t> next{1};
-    return next.fetch_add(1, std::memory_order_relaxed);
+std::uint64_t nextUndoToken(std::uint64_t previous, std::uint64_t hash,
+                            int epSquare, int halfmove, int fullmove,
+                            std::uint8_t nullMoveDepth) {
+    // Chain a fingerprint of the complete position state without an atomic
+    // increment in the per-node make/unmake hot path.
+    std::uint64_t value = previous ^ hash;
+    value ^= static_cast<std::uint64_t>(static_cast<std::uint32_t>(epSquare + 1))
+             * 0x9e3779b97f4a7c15ULL;
+    value ^= static_cast<std::uint64_t>(static_cast<std::uint32_t>(halfmove))
+             * 0xbf58476d1ce4e5b9ULL;
+    value ^= static_cast<std::uint64_t>(static_cast<std::uint32_t>(fullmove))
+             * 0x94d049bb133111ebULL;
+    value ^= static_cast<std::uint64_t>(nullMoveDepth) << 56;
+    value ^= value >> 30;
+    value *= 0xbf58476d1ce4e5b9ULL;
+    value ^= value >> 27;
+    value *= 0x94d049bb133111ebULL;
+    value ^= value >> 31;
+    return value ? value : 1;
 }
 
 std::string squareName(int square) {
@@ -430,7 +446,7 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         return fail("FEN must contain exactly one king per side");
     recomputeHash();
     history_.push_back(hash_);
-    stateToken_ = nextUndoToken();
+    stateToken_ = nextUndoToken(0, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
     return true;
 }
 
@@ -647,7 +663,7 @@ Position::Undo Position::makeMoveUnchecked(const Move& move) {
     toggleEnPassantHash();
     history_.push_back(hash_);
     undo.newHash = hash_;
-    undo.newStateToken = nextUndoToken();
+    undo.newStateToken = nextUndoToken(undo.oldStateToken, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
     stateToken_ = undo.newStateToken;
     return undo;
 }
@@ -699,7 +715,7 @@ void Position::makeNullMove(Undo& undo) {
     side_ ^= 1;
     hash_ ^= Z.side;
     undo.newHash = hash_;
-    undo.newStateToken = nextUndoToken();
+    undo.newStateToken = nextUndoToken(undo.oldStateToken, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
     stateToken_ = undo.newStateToken;
 }
 
