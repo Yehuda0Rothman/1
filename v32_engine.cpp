@@ -173,6 +173,34 @@ int parseInt(std::string_view text, int fallback) {
     return result.ec == std::errc{} ? value : fallback;
 }
 
+class MoveGuard {
+public:
+    MoveGuard(Position& position, const Move& move)
+        : position_(position), move_(move), undo_(position.makeMove(move_)) {}
+    MoveGuard(const MoveGuard&) = delete;
+    MoveGuard& operator=(const MoveGuard&) = delete;
+    ~MoveGuard() { position_.unmakeMove(move_, undo_); }
+
+private:
+    Position& position_;
+    Move move_;
+    Position::Undo undo_;
+};
+
+class NullMoveGuard {
+public:
+    explicit NullMoveGuard(Position& position) : position_(position) {
+        position_.makeNullMove(undo_);
+    }
+    NullMoveGuard(const NullMoveGuard&) = delete;
+    NullMoveGuard& operator=(const NullMoveGuard&) = delete;
+    ~NullMoveGuard() { position_.unmakeNullMove(undo_); }
+
+private:
+    Position& position_;
+    Position::Undo undo_;
+};
+
 bool hasLegalMove(Position& position) {
     for (const Move& move : position.pseudoMoves(false))
         if (position.isLegalMove(move)) return true;
@@ -556,10 +584,8 @@ std::vector<Move> Position::legalMoves() {
 
 bool Position::isLegalMove(const Move& move) {
     const int movingSide = side_;
-    const Undo undo = makeMove(move);
-    const bool valid = !inCheck(movingSide);
-    unmakeMove(move, undo);
-    return valid;
+    MoveGuard guard(*this, move);
+    return !inCheck(movingSide);
 }
 
 int Position::repetitionCount() const {
@@ -1017,20 +1043,16 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     for (const Move& move : moves) {
         const int see = (!check && !move.promotion)
             ? staticExchangeEvaluation(position, move) : 0;
-        const auto undo = position.makeMove(move);
-        if (position.inCheck(position.side_ ^ 1)) {
-            position.unmakeMove(move, undo);
-            continue;
+        int score;
+        {
+            MoveGuard guard(position, move);
+            if (position.inCheck(position.side_ ^ 1)) continue;
+            ++legalCount;
+            const bool givesCheck = position.inCheck(position.side_);
+            // Conservative SEE pruning: keep promotions and checking captures even when SEE is negative.
+            if (!check && !move.promotion && !givesCheck && see < -80 - 16 * qPly) continue;
+            score = -quiescence(position, -beta, -alpha, ply + 1, qPly + 1);
         }
-        ++legalCount;
-        const bool givesCheck = position.inCheck(position.side_);
-        // Conservative SEE pruning: keep promotions and checking captures even when SEE is negative.
-        if (!check && !move.promotion && !givesCheck && see < -80 - 16 * qPly) {
-            position.unmakeMove(move, undo);
-            continue;
-        }
-        const int score = -quiescence(position, -beta, -alpha, ply + 1, qPly + 1);
-        position.unmakeMove(move, undo);
         if (score > best) best = score;
         if (score > alpha) alpha = score;
         if (alpha >= beta) break;
@@ -1093,13 +1115,13 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     // Null-move pruning is disabled in check and in pawn-only / low-material endings.
     const int nonPawn = std::popcount(position.occupancy_[position.side_] & ~position.pieces_[position.side_][PAWN] & ~position.pieces_[position.side_][KING]);
     if (allowNull && !check && depth >= 3 && nonPawn >= 2 && beta < MATE_SCORE - MAX_PLY) {
-        Position::Undo undo;
-        position.makeNullMove(undo);
-        const int reduction = 2 + depth / 5;
         int score;
-        try { score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1, ply + 1, false, 0, SearchHistoryContext{}); }
-        catch (...) { position.unmakeNullMove(undo); throw; }
-        position.unmakeNullMove(undo);
+        {
+            NullMoveGuard guard(position);
+            const int reduction = 2 + depth / 5;
+            score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1,
+                             ply + 1, false, 0, SearchHistoryContext{});
+        }
         if (score >= beta) return beta;
     }
 
@@ -1117,52 +1139,50 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     for (const Move& move : moves) {
         const bool capture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
         const bool quiet = !capture && !move.promotion;
-        const auto undo = position.makeMove(move);
-        if (position.inCheck(position.side_ ^ 1)) {
-            position.unmakeMove(move, undo);
-            continue;
-        }
-        ++legalCount;
-        const bool givesCheck = position.inCheck(position.side_);
-        const int movingPiece = position.board_[move.to];
-        const int historyScore = quiet
-            ? quietHistoryScore(position.side_ ^ 1, move, movingPiece, previous)
-            : 0;
-        // Save the current move in the rolling context before descending.
-        SearchHistoryContext childHistory = previous;
-        for (std::size_t i = childHistory.size() - 1; i > 0; --i)
-            childHistory[i] = previous[i - 1];
-        childHistory[0] = {move, static_cast<std::uint8_t>(movingPiece), check, capture};
-        // Late Move Pruning: מהלכים שקטים מאוחרים עם היסטוריה שלילית נחתכים רק בצמתים לא-PV.
-        if (!pvNode && !check && depth <= 4 && quiet && !givesCheck && move != ttMove
-            && legalCount > 4 + depth * depth && historyScore < -5000) {
-            position.unmakeMove(move, undo);
-            continue;
-        }
-        int reduction = 0;
-        if (legalCount >= 4 && depth >= 3 && quiet && !check && !givesCheck && move != ttMove && ply > 0) {
-            // LMR: מהלכים מאוחרים נבדקים בעומק מופחת; ההיסטוריה מתאימה את גודל ההפחתה.
-            // מהלך עם היסטוריה חיובית נבדק עמוק יותר, ומהלך עם היסטוריה שלילית — עמוק פחות.
-            reduction = 1 + (depth >= 4 && legalCount >= 6 ? 1 : 0)
-                          + (depth >= 7 && legalCount >= 12 ? 1 : 0);
-            const int moveHistory = historyScore;
-            if (moveHistory >= 18000) --reduction;
-            else if (moveHistory <= -18000) ++reduction;
-            if (beta - alpha > 1 && reduction > 1) --reduction;
-            reduction = std::clamp(reduction, 1, depth - 2);
-        }
         int score;
-        try {
-            if (legalCount == 1) score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget, childHistory);
-            else {
-                score = -negamax(position, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1, true, childExtensionBudget, childHistory);
-                if (reduction && score > alpha)
-                    score = -negamax(position, depth - 1, -alpha - 1, -alpha, ply + 1, true, childExtensionBudget, childHistory);
-                if (score > alpha && score < beta)
-                    score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget, childHistory);
+        {
+            MoveGuard guard(position, move);
+            if (position.inCheck(position.side_ ^ 1)) continue;
+            ++legalCount;
+            const bool givesCheck = position.inCheck(position.side_);
+            const int movingPiece = position.board_[move.to];
+            const int historyScore = quiet
+                ? quietHistoryScore(position.side_ ^ 1, move, movingPiece, previous)
+                : 0;
+            // Save the current move in the rolling context before descending.
+            SearchHistoryContext childHistory = previous;
+            for (std::size_t i = childHistory.size() - 1; i > 0; --i)
+                childHistory[i] = previous[i - 1];
+            childHistory[0] = {move, static_cast<std::uint8_t>(movingPiece), check, capture};
+            // Late Move Pruning: מהלכים שקטים מאוחרים עם היסטוריה שלילית נחתכים רק בצמתים לא-PV.
+            if (!pvNode && !check && depth <= 4 && quiet && !givesCheck && move != ttMove
+                && legalCount > 4 + depth * depth && historyScore < -5000) continue;
+
+            int reduction = 0;
+            if (legalCount >= 4 && depth >= 3 && quiet && !check && !givesCheck && move != ttMove && ply > 0) {
+                // LMR: מהלכים מאוחרים נבדקים בעומק מופחת; ההיסטוריה מתאימה את גודל ההפחתה.
+                // מהלך עם היסטוריה חיובית נבדק עמוק יותר, ומהלך עם היסטוריה שלילית — עמוק פחות.
+                reduction = 1 + (depth >= 4 && legalCount >= 6 ? 1 : 0)
+                              + (depth >= 7 && legalCount >= 12 ? 1 : 0);
+                if (historyScore >= 18000) --reduction;
+                else if (historyScore <= -18000) ++reduction;
+                if (beta - alpha > 1 && reduction > 1) --reduction;
+                reduction = std::clamp(reduction, 1, depth - 2);
             }
-        } catch (...) { position.unmakeMove(move, undo); throw; }
-        position.unmakeMove(move, undo);
+            if (legalCount == 1)
+                score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true,
+                                 childExtensionBudget, childHistory);
+            else {
+                score = -negamax(position, depth - 1 - reduction, -alpha - 1, -alpha,
+                                 ply + 1, true, childExtensionBudget, childHistory);
+                if (reduction && score > alpha)
+                    score = -negamax(position, depth - 1, -alpha - 1, -alpha, ply + 1,
+                                     true, childExtensionBudget, childHistory);
+                if (score > alpha && score < beta)
+                    score = -negamax(position, depth - 1, -beta, -alpha, ply + 1,
+                                     true, childExtensionBudget, childHistory);
+            }
+        }
 
         if (score > bestScore) { bestScore = score; bestMove = move; }
         if (score > alpha) alpha = score;
@@ -1209,19 +1229,20 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
     orderMoves(position, moves, ttMove, SearchHistoryContext{}, 0);
     for (std::size_t index = 0; index < moves.size(); ++index) {
         const Move move = moves[index];
-        const auto undo = position.makeMove(move);
-        SearchHistoryContext childHistory{};
-        const bool rootCapture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
-        childHistory[0] = {move, static_cast<std::uint8_t>(position.board_[move.to]), rootInCheck, rootCapture};
         int score;
-        try {
-            if (index == 0) score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
+        {
+            MoveGuard guard(position, move);
+            SearchHistoryContext childHistory{};
+            const bool rootCapture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
+            childHistory[0] = {move, static_cast<std::uint8_t>(position.board_[move.to]), rootInCheck, rootCapture};
+            if (index == 0)
+                score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
             else {
                 score = -negamax(position, depth - 1, -alpha - 1, -alpha, 1, true, 1, childHistory);
-                if (score > alpha && score < beta) score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
+                if (score > alpha && score < beta)
+                    score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
             }
-        } catch (...) { position.unmakeMove(move, undo); throw; }
-        position.unmakeMove(move, undo);
+        }
         if (score > bestScore) { bestScore = score; bestMove = move; }
         if (score > alpha) alpha = score;
         if (alpha >= beta) break;
@@ -1289,10 +1310,9 @@ std::uint64_t Engine::perft(Position& position, int depth) {
     std::uint64_t nodes = 0;
     auto moves = position.pseudoMoves(false);
     for (const Move& move : moves) {
-        const auto undo = position.makeMove(move);
-        const bool legal = !position.inCheck(position.side_ ^ 1);
-        if (legal) nodes += depth == 1 ? 1 : perft(position, depth - 1);
-        position.unmakeMove(move, undo);
+        MoveGuard guard(position, move);
+        if (!position.inCheck(position.side_ ^ 1))
+            nodes += depth == 1 ? 1 : perft(position, depth - 1);
     }
     return nodes;
 }
