@@ -766,6 +766,18 @@ void Engine::checkStop() {
         throw SearchStopped{};
 }
 
+bool Engine::getDrawOrMateScore(Position& position, bool inCheck, int ply, int& score) const {
+    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
+        score = !inCheck || hasLegalMove(position) ? 0 : -MATE_SCORE + ply;
+        return true;
+    }
+    if (position.isInsufficientMaterial() || position.repetitionCount() >= 3) {
+        score = 0;
+        return true;
+    }
+    return false;
+}
+
 int Engine::scoreFromTT(int score, int ply) const {
     if (score > MATE_SCORE - MAX_PLY) return score - ply;
     if (score < -MATE_SCORE + MAX_PLY) return score + ply;
@@ -1063,12 +1075,8 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     ++nodes_;
     checkStop();
     const bool check = position.inCheck(position.side_);
-    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
-        if (!check || hasLegalMove(position)) return 0;
-        return -MATE_SCORE + ply;
-    }
-    if (position.isInsufficientMaterial()) return 0;
-    if (position.repetitionCount() >= 3) return 0;
+    int drawOrMateScore;
+    if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
     if (ply >= MAX_PLY - 1 || qPly >= 24) {
         if (!hasLegalMove(position)) return check ? -MATE_SCORE + ply : 0;
         return evaluate(position);
@@ -1111,12 +1119,8 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     checkStop();
     const int originalAlpha = alpha;
     const bool check = position.inCheck(position.side_);
-    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
-        if (!check || hasLegalMove(position)) return 0;
-        return -MATE_SCORE + ply;
-    }
-    if (position.isInsufficientMaterial()) return 0;
-    if (position.repetitionCount() >= 3) return 0;
+    int drawOrMateScore;
+    if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
     if (ply >= MAX_PLY - 1) return evaluate(position);
     // Allow one check extension in a consecutive checking sequence, then reset after a quiet node.
     int childExtensionBudget = check ? checkExtensionBudget : 1;
