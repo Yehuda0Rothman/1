@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, csv
 from pathlib import Path
 import chess, chess.engine
-from analyze_stockfish import format_eval, pv_san, split_score
+from analyze_stockfish import format_eval, pv_san, split_score, write_csv
 
 MATE_CLASSES = {"possible_mate_blunder", "missed_forced_mate", "mate_swing", "mate_found_after_best_move"}
 
@@ -38,12 +38,6 @@ def assess(best_cp, best_mate, played_cp, played_mate, same_move, cp_loss):
 
 def read_csv(path):
     with path.open(newline="", encoding="utf-8") as f: return list(csv.DictReader(f))
-
-def write_csv(path, rows):
-    if not rows:
-        path.write_text("", encoding="utf-8"); return
-    with path.open("w", newline="", encoding="utf-8") as f:
-        w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
