@@ -904,6 +904,28 @@ void Engine::updateCaptureHistory(const Position& position, const Move& move, in
     updateHistoryValue(captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimPiece)], bonus);
 }
 
+int Engine::quietHistoryScore(int side, const Move& move, int movingPiece,
+                                 const SearchHistoryContext& previous) const {
+    if (movingPiece <= 0 || movingPiece > 12) return 0;
+
+    int score = history_[side][move.from][move.to] + pieceHistory_[movingPiece - 1][move.to];
+    for (const int distance : CONTINUATION_DISTANCES) {
+        const PreviousMoveContext& context = previous[distance];
+        if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
+        const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
+                                   + static_cast<std::size_t>(context.move.to)) * 12
+                                   + static_cast<std::size_t>(movingPiece - 1)) * 64
+                                   + static_cast<std::size_t>(move.to));
+        if (distance == 0)
+            score += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
+        else if (distance == 1)
+            score += continuation2History_[index];
+        else
+            score += continuation4History_[index];
+    }
+    return score;
+}
+
 int Engine::moveScore(const Position& position, const Move& move, const Move& ttMove,
                       const SearchHistoryContext& previous, int ply) const {
     if (move == ttMove && !ttMove.isNull()) return 2'000'000;
@@ -934,28 +956,12 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
         return 750'000;
     if (movingPiece <= 0 || movingPiece > 12) return 0;
 
-    int score = history_[position.side_][move.from][move.to];
-    score += pieceHistory_[movingPiece - 1][move.to];
+    int score = quietHistoryScore(position.side_, move, movingPiece, previous);
     constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
     const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & pawnMask];
     if (pawnBucket.key == position.pawnHash_)
         score += pawnBucket.values[(movingPiece - 1) * 64 + move.to];
     if (ply < LOW_PLY_HISTORY_SIZE) score += lowPlyHistory_[ply][position.side_][move.from][move.to];
-
-    for (const int distance : CONTINUATION_DISTANCES) {
-        const PreviousMoveContext& context = previous[distance];
-        if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
-        const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
-                                   + static_cast<std::size_t>(context.move.to)) * 12
-                                   + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                   + static_cast<std::size_t>(move.to));
-        if (distance == 0)
-            score += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
-        else if (distance == 1)
-            score += continuation2History_[index];
-        else
-            score += continuation4History_[index];
-    }
     return score;
 }
 
@@ -1115,26 +1121,9 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         ++legalCount;
         const bool givesCheck = position.inCheck(position.side_);
         const int movingPiece = position.board_[move.to];
-        int historyScore = quiet && movingPiece > 0 && movingPiece <= 12
-            ? history_[position.side_ ^ 1][move.from][move.to]
-              + pieceHistory_[movingPiece - 1][move.to]
+        const int historyScore = quiet
+            ? quietHistoryScore(position.side_ ^ 1, move, movingPiece, previous)
             : 0;
-        if (quiet && movingPiece > 0 && movingPiece <= 12) {
-            for (const int distance : CONTINUATION_DISTANCES) {
-                const PreviousMoveContext& context = previous[distance];
-                if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
-                const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
-                                           + static_cast<std::size_t>(context.move.to)) * 12
-                                           + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                           + static_cast<std::size_t>(move.to));
-                if (distance == 0)
-                    historyScore += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
-                else if (distance == 1)
-                    historyScore += continuation2History_[index];
-                else
-                    historyScore += continuation4History_[index];
-            }
-        }
         // Save the current move in the rolling context before descending.
         SearchHistoryContext childHistory = previous;
         for (std::size_t i = childHistory.size() - 1; i > 0; --i)
