@@ -2,10 +2,11 @@
 """Regression tests for the V32 match runner."""
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import chess
 
@@ -66,6 +67,27 @@ class UciStartupCleanupTests(unittest.TestCase):
                     play(args)
 
         first_engine.close.assert_called_once_with()
+
+
+class UciShutdownCleanupTests(unittest.TestCase):
+    def test_killed_child_is_waited_for_and_reaped(self):
+        process = Mock()
+        process.poll.return_value = None
+        process.wait.side_effect = [
+            subprocess.TimeoutExpired(cmd="fake-engine", timeout=5),
+            subprocess.TimeoutExpired(cmd="fake-engine", timeout=2),
+            0,
+        ]
+        engine = UciEngine.__new__(UciEngine)
+        engine.name = "fake-engine"
+        engine.process = process
+
+        engine.close()
+
+        process.stdin.write.assert_called_once_with(b"quit\n")
+        process.terminate.assert_called_once_with()
+        process.kill.assert_called_once_with()
+        process.wait.assert_has_calls([call(timeout=5), call(timeout=2), call()])
 
 
 if __name__ == "__main__":
