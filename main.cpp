@@ -67,7 +67,6 @@ int main() {
         } else if (command == "isready") {
             std::cout << "readyok\n" << std::flush;
         } else if (command == "quit") {
-            stopAndJoin();
             break;
         } else if (command == "stop") {
             stopAndJoin();
