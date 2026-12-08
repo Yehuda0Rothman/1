@@ -171,7 +171,7 @@ int promotionType(char c) {
 int parseInt(std::string_view text, int fallback) {
     int value = fallback;
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-    return result.ec == std::errc{} ? value : fallback;
+    return result.ec == std::errc{} && result.ptr == text.data() + text.size() ? value : fallback;
 }
 
 struct SearchStopped {};
