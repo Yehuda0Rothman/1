@@ -61,6 +61,7 @@ inline int rankOf(int square) { return square >> 3; }
 inline int pieceCode(int side, int type) { return side * 6 + type + 1; }
 inline int codeSide(int code) { return (code - 1) / 6; }
 inline int codeType(int code) { return (code - 1) % 6; }
+inline bool isValidPieceCode(int code) { return code >= 1 && code <= 12; }
 inline std::size_t pieceMoveHistoryIndex(int pieceCode, int target) {
     return static_cast<std::size_t>(pieceCode - 1) * 64 + static_cast<std::size_t>(target);
 }
@@ -945,7 +946,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
                                 const SearchHistoryContext& previous, int ply, int bonus) {
     const int side = position.side_;
     const int movingPiece = position.board_[move.from];
-    if (movingPiece <= 0 || movingPiece > 12) return;
+    if (!isValidPieceCode(movingPiece)) return;
     updateHistoryValue(history_[side][move.from][move.to], bonus);
     updateHistoryValue(pieceHistory_[movingPiece - 1][move.to], bonus);
 
@@ -962,7 +963,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
         const int previousPiece = context.pieceCode;
-        if (context.move.isNull() || previousPiece <= 0 || previousPiece > 12) continue;
+        if (context.move.isNull() || !isValidPieceCode(previousPiece)) continue;
         const std::size_t index = continuationHistoryIndex(previousPiece, context.move.to, movingPiece, move.to);
         if (distance == 0) {
             const int kind = continuationContext(context.inCheck, context.capture);
@@ -979,19 +980,19 @@ void Engine::updateCaptureHistory(const Position& position, const Move& move, in
     const int movingPiece = position.board_[move.from];
     const int victimPiece = (move.flags & FLAG_EN_PASSANT)
         ? pieceCode(position.side_ ^ 1, PAWN) : position.board_[move.to];
-    if (movingPiece <= 0 || movingPiece > 12 || victimPiece <= 0 || victimPiece > 12) return;
+    if (!isValidPieceCode(movingPiece) || !isValidPieceCode(victimPiece)) return;
     const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
     updateHistoryValue(captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimPiece)], bonus);
 }
 
 int Engine::quietHistoryScore(int side, const Move& move, int movingPiece,
                                  const SearchHistoryContext& previous) const {
-    if (movingPiece <= 0 || movingPiece > 12) return 0;
+    if (!isValidPieceCode(movingPiece)) return 0;
 
     int score = history_[side][move.from][move.to] + pieceHistory_[movingPiece - 1][move.to];
     for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
-        if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
+        if (context.move.isNull() || !isValidPieceCode(context.pieceCode)) continue;
         const std::size_t index = continuationHistoryIndex(context.pieceCode, context.move.to, movingPiece, move.to);
         if (distance == 0)
             score += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
@@ -1017,7 +1018,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (victimCode) {
         const int see = staticExchangeEvaluation(position, move);
         const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
-        const int captureHistory = movingPiece > 0 && movingPiece <= 12
+        const int captureHistory = isValidPieceCode(movingPiece)
             ? captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)] : 0;
         // The learned move prior cannot promote a losing capture above quiet moves.
         return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
@@ -1028,10 +1029,10 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
         if (killers_[ply][1] == move) return 800'000;
     }
     const PreviousMoveContext& last = previous[0];
-    if (!last.move.isNull() && last.pieceCode > 0 && last.pieceCode <= 12
+    if (!last.move.isNull() && isValidPieceCode(last.pieceCode)
         && counterMoves_[last.pieceCode - 1][last.move.to] == move)
         return 750'000;
-    if (movingPiece <= 0 || movingPiece > 12) return 0;
+    if (!isValidPieceCode(movingPiece)) return 0;
 
     int score = quietHistoryScore(position.side_, move, movingPiece, previous);
     constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
