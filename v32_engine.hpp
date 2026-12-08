@@ -20,7 +20,7 @@ constexpr int BISHOP = 2;
 constexpr int ROOK = 3;
 constexpr int QUEEN = 4;
 constexpr int KING = 5;
-constexpr int PIECE_TYPE_COUNT = 6;
+constexpr int PIECE_TYPE_COUNT = KING + 1;
 constexpr int PIECE_CODE_COUNT = 2 * PIECE_TYPE_COUNT;
 constexpr int NO_SQUARE = -1;
 constexpr int MAX_PLY = 128;
@@ -105,7 +105,7 @@ public:
     static std::string moveToUci(const Move& move);
 
 private:
-    std::array<int, 64> board_{}; // 0 = empty; otherwise side * 6 + type + 1
+    std::array<int, 64> board_{}; // 0 = empty; otherwise side * PIECE_TYPE_COUNT + type + 1
     std::array<std::array<Bitboard, PIECE_TYPE_COUNT>, 2> pieces_{};
     std::array<Bitboard, 2> occupancy_{};
     std::array<int, 2> kingSquare_{{4, 60}};
