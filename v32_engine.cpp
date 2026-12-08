@@ -34,6 +34,7 @@ struct ZobristKeys {
     std::uint64_t side = 0;
     std::uint64_t castle[16]{};
     std::uint64_t epFile[8]{};
+    std::uint64_t rule50[101]{};
     ZobristKeys() {
         std::uint64_t state = 0x9e3779b97f4a7c15ULL;
         auto next = [&state]() {
@@ -48,6 +49,7 @@ struct ZobristKeys {
         side = next();
         for (auto& value : castle) value = next();
         for (auto& value : epFile) value = next();
+        for (auto& value : rule50) value = next();
     }
 };
 
@@ -223,13 +225,43 @@ void Position::recomputeHash() {
     hash_ = Z.castle[castling_];
     pawnHash_ = 0;
     if (side_ == BLACK) hash_ ^= Z.side;
-    if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
     for (int square = 0; square < 64; ++square) {
         const int code = board_[square];
         if (!code) continue;
         hash_ ^= Z.piece[code - 1][square];
         if (codeType(code) == PAWN) pawnHash_ ^= Z.pawn[codeSide(code)][square];
     }
+    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
+        hash_ ^= Z.epFile[fileOf(epSquare_)];
+}
+
+bool Position::hasLegalEnPassantCapture() {
+    if (epSquare_ == NO_SQUARE || board_[epSquare_] != 0) return false;
+
+    // White can capture onto rank 6; Black can capture onto rank 3.
+    if (rankOf(epSquare_) != (side_ == WHITE ? 5 : 2)) return false;
+    const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
+    const int capturedPawn = pieceCode(side_ ^ 1, PAWN);
+    if (board_[capturedSquare] != capturedPawn) return false;
+
+    // Reverse pawn attacks find every pawn that could capture the EP target.
+    Bitboard candidates = pawnAttacks(epSquare_, side_ ^ 1) & pieces_[side_][PAWN];
+    while (candidates) {
+        const int from = popLsb(candidates);
+        const int movingPawn = board_[from];
+
+        // Test king safety by applying only the three piece changes, then restore them.
+        removePiece(from);
+        removePiece(capturedSquare);
+        addPiece(epSquare_, movingPawn);
+        const bool legal = !inCheck(side_);
+        removePiece(epSquare_);
+        addPiece(capturedSquare, capturedPawn);
+        addPiece(from, movingPawn);
+
+        if (legal) return true;
+    }
+    return false;
 }
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
@@ -425,7 +457,8 @@ Position::Undo Position::makeMove(const Move& move) {
     undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
 
-    if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
+    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
+        hash_ ^= Z.epFile[fileOf(epSquare_)];
     hash_ ^= Z.castle[castling_];
     epSquare_ = NO_SQUARE;
 
@@ -458,7 +491,8 @@ Position::Undo Position::makeMove(const Move& move) {
     side_ ^= 1;
     hash_ ^= Z.side;
     hash_ ^= Z.castle[castling_];
-    if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
+    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
+        hash_ ^= Z.epFile[fileOf(epSquare_)];
     history_.push_back(hash_);
     return undo;
 }
@@ -485,7 +519,8 @@ void Position::makeNullMove(Undo& undo) {
     undo.oldEpSquare = epSquare_;
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
-    if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
+    if (epSquare_ != NO_SQUARE && hasLegalEnPassantCapture())
+        hash_ ^= Z.epFile[fileOf(epSquare_)];
     epSquare_ = NO_SQUARE;
     // A null move is not a real ply: do not advance the game clocks or repetition history.
     ++nullMoveDepth_;
@@ -538,7 +573,9 @@ bool Position::isInsufficientMaterial() const {
         Bitboard remaining = bishops;
         while (remaining) {
             const int square = popLsb(remaining);
-            if (((fileOf(square) + rankOf(square)) & 1) != color) return false;
+            const int squareColor = (fileOf(square) + rankOf(square)) & 1;
+            if (color == -1) color = squareColor;
+            else if (squareColor != color) return false;
         }
         return true;
     }
@@ -691,6 +728,12 @@ int Engine::scoreToTT(int score, int ply) const {
     if (score > MATE_SCORE - MAX_PLY) return score + ply;
     if (score < -MATE_SCORE + MAX_PLY) return score - ply;
     return score;
+}
+
+std::uint64_t Engine::transpositionKey(const Position& position) const {
+    // The 50-move counter affects draw outcomes but is not part of repetition identity.
+    const std::size_t rule50 = static_cast<std::size_t>(std::clamp(position.halfmove_, 0, 100));
+    return position.hash_ ^ Z.rule50[rule50];
 }
 
 const Engine::TTEntry* Engine::probeTT(std::uint64_t key) const {
@@ -1008,7 +1051,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     }
     if (depth <= 0) return quiescence(position, alpha, beta, ply, 0);
 
-    const std::uint64_t key = position.hash_;
+    const std::uint64_t key = transpositionKey(position);
     const TTEntry* tt = probeTT(key);
     Move ttMove{};
     if (tt) {
@@ -1168,7 +1211,7 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
     const int originalAlpha = alpha;
     int bestScore = -INF_SCORE;
     const bool rootInCheck = position.inCheck(position.side_);
-    const TTEntry* tt = probeTT(position.hash_);
+    const TTEntry* tt = probeTT(transpositionKey(position));
     const Move ttMove = tt ? tt->move : Move{};
     orderMoves(position, moves, ttMove, SearchHistoryContext{}, 0);
     for (std::size_t index = 0; index < moves.size(); ++index) {
@@ -1191,7 +1234,8 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
         if (score > alpha) alpha = score;
         if (alpha >= beta) break;
     }
-    storeTT(position.hash_, depth, bestScore, bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT), bestMove, 0);
+    storeTT(transpositionKey(position), depth, bestScore,
+            bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT), bestMove, 0);
     return bestScore;
 }
 
