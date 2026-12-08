@@ -1,6 +1,7 @@
 #include "v32_engine.hpp"
 
 #include <iostream>
+#include <string>
 
 using namespace v32;
 
