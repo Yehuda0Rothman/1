@@ -583,12 +583,10 @@ void Position::unmakeNullMove(const Undo& undo) {
 }
 
 std::vector<Move> Position::legalMoves() {
-    const auto candidates = pseudoMoves(false);
-    std::vector<Move> legal;
-    legal.reserve(candidates.size());
-    for (const Move& move : candidates)
-        if (isLegalMove(move)) legal.push_back(move);
-    return legal;
+    auto moves = pseudoMoves(false);
+    moves.erase(std::remove_if(moves.begin(), moves.end(),
+        [this](const Move& move) { return !isLegalMove(move); }), moves.end());
+    return moves;
 }
 
 bool Position::isLegalMove(const Move& move) {
@@ -1307,9 +1305,7 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
     deadline_ = limits.moveTimeMs > 0 ? startTime_ + std::chrono::milliseconds(limits.moveTimeMs) : std::chrono::steady_clock::time_point::max();
     ++age_;
     SearchResult result;
-    auto rootMoves = position.pseudoMoves(false);
-    rootMoves.erase(std::remove_if(rootMoves.begin(), rootMoves.end(),
-        [&](const Move& move) { return !position.isLegalMove(move); }), rootMoves.end());
+    auto rootMoves = position.legalMoves();
     if (rootMoves.empty() || position.halfmove_ >= 100 || position.isInsufficientMaterial() || position.repetitionCount() >= 3) {
         result.score = rootMoves.empty() && position.inCheck(position.side_) ? -MATE_SCORE : 0;
         return result;
