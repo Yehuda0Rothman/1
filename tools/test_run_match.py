@@ -37,8 +37,8 @@ class UciStartupCleanupTests(unittest.TestCase):
                 with self.assertRaisesRegex(TimeoutError, "handshake failed"):
                     UciEngine("fake-engine", "fake", 16, [], None)
 
-        process.stdin.write.assert_any_call(b"uci\\n")
-        process.stdin.write.assert_any_call(b"quit\\n")
+        process.stdin.write.assert_any_call(b"uci\n")
+        process.stdin.write.assert_any_call(b"quit\n")
         process.wait.assert_called_once_with(timeout=5)
 
     def test_first_engine_is_closed_when_second_engine_fails_to_start(self):
