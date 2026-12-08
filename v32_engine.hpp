@@ -88,7 +88,6 @@ public:
         int oldEpSquare = NO_SQUARE;
         int oldHalfmove = 0;
         int oldFullmove = 1;
-        int oldKingSquare = NO_SQUARE;
         std::uint64_t oldHash = 0;
         std::uint8_t oldNullMoveDepth = 0;
     };

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <charconv>
+#include <cctype>
 #include <cmath>
 #include <sstream>
 #include <stdexcept>
@@ -161,13 +162,8 @@ int parseInt(std::string_view text, int fallback) {
 }
 
 bool hasLegalMove(Position& position) {
-    const int movingSide = position.sideToMove();
-    for (const Move& move : position.pseudoMoves(false)) {
-        const auto undo = position.makeMove(move);
-        const bool legal = !position.inCheck(movingSide);
-        position.unmakeMove(move, undo);
-        if (legal) return true;
-    }
+    for (const Move& move : position.pseudoMoves(false))
+        if (position.isLegalMove(move)) return true;
     return false;
 }
 
@@ -427,7 +423,6 @@ Position::Undo Position::makeMove(const Move& move) {
     undo.oldEpSquare = epSquare_;
     undo.oldHalfmove = halfmove_;
     undo.oldFullmove = fullmove_;
-    undo.oldKingSquare = kingSquare_[side_];
     undo.oldHash = hash_;
 
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
@@ -483,15 +478,11 @@ void Position::unmakeMove(const Move& move, const Undo& undo) {
     epSquare_ = undo.oldEpSquare;
     halfmove_ = undo.oldHalfmove;
     fullmove_ = undo.oldFullmove;
-    kingSquare_[side_] = undo.oldKingSquare;
     hash_ = undo.oldHash;
 }
 
 void Position::makeNullMove(Undo& undo) {
-    undo.oldCastling = castling_;
     undo.oldEpSquare = epSquare_;
-    undo.oldHalfmove = halfmove_;
-    undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
@@ -504,25 +495,17 @@ void Position::makeNullMove(Undo& undo) {
 
 void Position::unmakeNullMove(const Undo& undo) {
     side_ ^= 1;
-    castling_ = undo.oldCastling;
     epSquare_ = undo.oldEpSquare;
-    halfmove_ = undo.oldHalfmove;
-    fullmove_ = undo.oldFullmove;
     hash_ = undo.oldHash;
     nullMoveDepth_ = undo.oldNullMoveDepth;
 }
 
 std::vector<Move> Position::legalMoves() {
-    auto candidates = pseudoMoves(false);
+    const auto candidates = pseudoMoves(false);
     std::vector<Move> legal;
     legal.reserve(candidates.size());
-    const int movingSide = side_;
-    for (const Move& move : candidates) {
-        const Undo undo = makeMove(move);
-        const bool valid = !inCheck(movingSide);
-        unmakeMove(move, undo);
-        if (valid) legal.push_back(move);
-    }
+    for (const Move& move : candidates)
+        if (isLegalMove(move)) legal.push_back(move);
     return legal;
 }
 
@@ -1220,12 +1203,8 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
     ++age_;
     SearchResult result;
     auto rootMoves = position.pseudoMoves(false);
-    rootMoves.erase(std::remove_if(rootMoves.begin(), rootMoves.end(), [&](const Move& move) {
-        const auto undo = position.makeMove(move);
-        const bool illegal = position.inCheck(position.side_ ^ 1);
-        position.unmakeMove(move, undo);
-        return illegal;
-    }), rootMoves.end());
+    rootMoves.erase(std::remove_if(rootMoves.begin(), rootMoves.end(),
+        [&](const Move& move) { return !position.isLegalMove(move); }), rootMoves.end());
     if (rootMoves.empty() || position.halfmove_ >= 100 || position.isInsufficientMaterial() || position.repetitionCount() >= 3) {
         result.score = rootMoves.empty() && position.inCheck(position.side_) ? -MATE_SCORE : 0;
         return result;

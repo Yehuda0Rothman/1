@@ -69,6 +69,28 @@ int main() {
     }
     std::cout << "PASS move/hash restoration\n";
 
+    // Undo restores a moved king through addPiece, without a separate saved square.
+    Position kingMove("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+    const std::string kingFen = kingMove.fen();
+    const auto kingHash = kingMove.hash();
+    bool kingParsed = false;
+    const Move e1d1 = Position::parseUciMove("e1d1", kingMove, &kingParsed);
+    if (!kingParsed || !kingMove.isLegalMove(e1d1)) {
+        std::cerr << "FAIL king move setup\n";
+        return 1;
+    }
+    const auto kingUndo = kingMove.makeMove(e1d1);
+    if (kingMove.kingSquare(WHITE) != 3) {
+        std::cerr << "FAIL king square after king move\n";
+        return 1;
+    }
+    kingMove.unmakeMove(e1d1, kingUndo);
+    if (kingMove.kingSquare(WHITE) != 4 || kingMove.fen() != kingFen || kingMove.hash() != kingHash) {
+        std::cerr << "FAIL king square/hash/FEN restoration\n";
+        return 1;
+    }
+    std::cout << "PASS king move undo restoration\n";
+
     // Repetition inside a speculative search line: makeMove records every node on
     // the current branch, and unmakeMove must remove it before another branch.
     Position repetition(start);
@@ -103,6 +125,8 @@ int main() {
     // Null-move pruning is synthetic: it must not advance the 50-move clock
     // or allow repetitions from an illegal "pass" branch to score as real draws.
     const int halfmoveBeforeNull = repetition.halfmoveClock();
+    const std::string fenBeforeNull = repetition.fen();
+    const auto hashBeforeNull = repetition.hash();
     Position::Undo nullUndo;
     repetition.makeNullMove(nullUndo);
     if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 0) {
@@ -117,8 +141,9 @@ int main() {
     for (auto it = nullBranch.rbegin(); it != nullBranch.rend(); ++it)
         repetition.unmakeMove(it->move, it->undo);
     repetition.unmakeNullMove(nullUndo);
-    if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 2) {
-        std::cerr << "FAIL null-move rollback did not restore real-game draw state\\n";
+    if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 2
+        || repetition.fen() != fenBeforeNull || repetition.hash() != hashBeforeNull) {
+        std::cerr << "FAIL null-move rollback did not restore the original position\\n";
         return 1;
     }
     std::cout << "PASS synthetic null moves do not affect repetition or 50-move history\\n";

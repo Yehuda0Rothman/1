@@ -47,10 +47,9 @@ int main() {
     Position position;
     std::thread searchThread;
     auto stopAndJoin = [&]() {
-        if (searchThread.joinable()) {
-            engine.requestStop();
-            searchThread.join();
-        }
+        if (!searchThread.joinable()) return;
+        engine.requestStop();
+        searchThread.join();
     };
 
     std::string line;
@@ -67,7 +66,6 @@ int main() {
         } else if (command == "isready") {
             std::cout << "readyok\n" << std::flush;
         } else if (command == "quit") {
-            stopAndJoin();
             break;
         } else if (command == "stop") {
             stopAndJoin();

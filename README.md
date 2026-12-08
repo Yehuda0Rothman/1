@@ -44,3 +44,18 @@ These results support an improvement over the tested baseline under these condit
 ## Integration status
 
 The native C++ engine remains separate from the browser chess version.
+
+## Paired-match runner
+
+The included `tools/run_match.py` runs a paired-color match and writes PGN and CSV results.
+
+```bash
+python -m pip install python-chess==1.999
+python tools/run_match.py \
+  --engine-a build-release/v32-engine \
+  --engine-b path/to/baseline/v32-engine \
+  --name-a "V32 candidate" \
+  --name-b "V32 baseline" \
+  --opening-limit 20 --movetime-ms 250 \
+  --output-prefix results/v32-match
+```
