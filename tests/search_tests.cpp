@@ -28,5 +28,24 @@ int main() {
         return 1;
     }
     std::cout << "PASS mate in one: " << move << " score " << mate.score << '\n';
+    // A node limit interrupts a deeper iteration but preserves the last completed one.
+    engine.clearHash();
+    SearchLimits limited;
+    limited.depth = 64;
+    limited.nodeLimit = 1000;
+    const SearchResult interrupted = engine.search(Position(), limited);
+    if (!interrupted.hasMove || interrupted.depth < 1 || interrupted.depth >= limited.depth
+        || interrupted.nodes < limited.nodeLimit) {
+        std::cerr << "FAIL node-limited search did not preserve a completed iteration"
+                  << " depth=" << interrupted.depth << " nodes=" << interrupted.nodes << std::endl;
+        return 1;
+    }
+    Position limitedRoot;
+    if (!limitedRoot.isLegalMove(interrupted.bestMove)) {
+        std::cerr << "FAIL node-limited search returned an illegal fallback move" << std::endl;
+        return 1;
+    }
+    std::cout << "PASS node-limited search: completed depth " << interrupted.depth
+              << " at " << interrupted.nodes << " nodes" << std::endl;
     return 0;
 }
