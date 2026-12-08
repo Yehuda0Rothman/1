@@ -15,7 +15,7 @@ using namespace v32;
 int asInt(const std::string& value, int fallback = 0) {
     int parsed = fallback;
     const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
-    return result.ec == std::errc{} ? parsed : fallback;
+    return result.ec == std::errc{} && result.ptr == value.data() + value.size() ? parsed : fallback;
 }
 
 void printUciScore(int score) {
@@ -88,7 +88,6 @@ int main() {
             stopAndJoin();
             std::string mode;
             input >> mode;
-            std::string fen;
             if (mode == "startpos") {
                 position = Position();
             } else if (mode == "fen") {

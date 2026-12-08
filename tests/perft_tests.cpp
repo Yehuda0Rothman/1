@@ -56,6 +56,22 @@ int main() {
         std::cerr << "FAIL UCI move parsing/legal test\n";
         return 1;
     }
+
+    bool malformedSuffixParsed = false;
+    (void)Position::parseUciMove("e2e4x", position, &malformedSuffixParsed);
+    if (malformedSuffixParsed) {
+        std::cerr << "FAIL UCI parser accepted an invalid promotion suffix\n";
+        return 1;
+    }
+
+    Position promotion("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+    bool promotionParsed = false;
+    const Move promotionMove = Position::parseUciMove("a7a8q", promotion, &promotionParsed);
+    if (!promotionParsed || promotionMove.promotion != QUEEN + 1) {
+        std::cerr << "FAIL UCI parser rejected a valid promotion\n";
+        return 1;
+    }
+    std::cout << "PASS UCI promotion suffix validation\n";
     const auto pawnHashBefore = position.pawnHash();
     const auto undo = position.makeMove(e2e4);
     if (position.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {
