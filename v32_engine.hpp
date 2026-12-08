@@ -194,6 +194,8 @@ private:
     std::uint8_t age_ = 0;
 
     [[nodiscard]] int evaluate(const Position& position) const;
+    [[nodiscard]] int quietHistoryScore(int side, const Move& move, int movingPiece,
+                                        const SearchHistoryContext& previous) const;
     [[nodiscard]] int moveScore(const Position& position, const Move& move, const Move& ttMove,
                                 const SearchHistoryContext& previous, int ply) const;
     void orderMoves(const Position& position, std::vector<Move>& moves, const Move& ttMove,
