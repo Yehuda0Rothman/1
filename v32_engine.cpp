@@ -782,9 +782,7 @@ bool Engine::getDrawOrMateScore(Position& position, bool inCheck, int ply, int& 
 }
 
 int Engine::scoreFromTT(int score, int ply) const {
-    if (score > MATE_SCORE - MAX_PLY) return score - ply;
-    if (score < -MATE_SCORE + MAX_PLY) return score + ply;
-    return score;
+    return scoreToTT(score, -ply);
 }
 int Engine::scoreToTT(int score, int ply) const {
     if (score > MATE_SCORE - MAX_PLY) return score + ply;
