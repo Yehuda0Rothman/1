@@ -16,8 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check match runner syntax
-        run: python3 -m py_compile tools/run_match.py
+      - name: Check match runner
+        run: |
+          python3 -m pip install --disable-pip-version-check "python-chess==1.999"
+          python tools/run_match.py --help > /dev/null
 
       - name: Build and test Release
         run: |
