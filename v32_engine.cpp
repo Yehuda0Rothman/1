@@ -602,10 +602,21 @@ void Position::unmakeNullMove(const Undo& undo) {
 }
 
 std::vector<Move> Position::legalMoves() {
-    auto moves = pseudoMoves(false);
-    moves.erase(std::remove_if(moves.begin(), moves.end(),
-        [this](const Move& move) { return !isLegalMove(move); }), moves.end());
-    return moves;
+    const auto candidates = pseudoMoves(false);
+    std::vector<Move> legal;
+    legal.reserve(candidates.size());
+    const int movingSide = side_;
+    for (const Move& move : candidates) {
+        bool valid;
+        {
+            // The candidate is already generated internally; do not call the
+            // public input validator, which intentionally checks external moves.
+            MoveGuard guard(*this, move);
+            valid = !inCheck(movingSide);
+        }
+        if (valid) legal.push_back(move);
+    }
+    return legal;
 }
 
 bool Position::isLegalMove(const Move& move) {
