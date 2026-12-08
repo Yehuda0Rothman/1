@@ -122,6 +122,7 @@ private:
     void removePiece(int square);
     void movePiece(int from, int to);
     void recomputeHash();
+    [[nodiscard]] bool hasLegalEnPassantCapture();
     friend class Engine;
 };
 
@@ -206,6 +207,7 @@ private:
                             const SearchHistoryContext& previous, int ply, int bonus);
     void updateCaptureHistory(const Position& position, const Move& move, int bonus);
     void checkStop();
+    [[nodiscard]] std::uint64_t transpositionKey(const Position& position) const;
     [[nodiscard]] int scoreFromTT(int score, int ply) const;
     [[nodiscard]] int scoreToTT(int score, int ply) const;
     [[nodiscard]] int quiescence(Position& position, int alpha, int beta, int ply, int qPly);
