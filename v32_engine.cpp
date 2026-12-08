@@ -168,10 +168,12 @@ int promotionType(char c) {
     }
 }
 
-int parseInt(std::string_view text, int fallback) {
-    int value = fallback;
-    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-    return result.ec == std::errc{} && result.ptr == text.data() + text.size() ? value : fallback;
+bool parseInt(std::string_view text, int& value) {
+    int parsed = 0;
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size()) return false;
+    value = parsed;
+    return true;
 }
 
 struct SearchStopped {};
@@ -325,6 +327,13 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     std::string extra;
     if (input >> extra) return fail("FEN must contain exactly six fields");
 
+    int parsedHalfmove = 0;
+    int parsedFullmove = 1;
+    if (!parseInt(half, parsedHalfmove) || parsedHalfmove < 0)
+        return fail("Invalid halfmove clock in FEN");
+    if (!parseInt(full, parsedFullmove) || parsedFullmove < 1)
+        return fail("Invalid fullmove number in FEN");
+
     int rank = 7, file = 0;
     for (char c : placement) {
         if (c == '/') {
@@ -367,8 +376,8 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     epSquare_ = ep == "-" ? NO_SQUARE : parseSquare(ep);
     if (ep != "-" && epSquare_ == NO_SQUARE)
         return fail("Invalid en-passant square in FEN");
-    halfmove_ = std::max(0, parseInt(half, 0));
-    fullmove_ = std::max(1, parseInt(full, 1));
+    halfmove_ = parsedHalfmove;
+    fullmove_ = parsedFullmove;
     if (std::popcount(pieces_[WHITE][KING]) != 1 || std::popcount(pieces_[BLACK][KING]) != 1)
         return fail("FEN must contain exactly one king per side");
     recomputeHash();

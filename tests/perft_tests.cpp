@@ -80,12 +80,23 @@ int main() {
         return 1;
     }
 
-    Position malformedFenCounters("4k3/8/8/8/8/8/8/4K3 w - - 23tail 17tail");
-    if (malformedFenCounters.halfmoveClock() != 0 || malformedFenCounters.fullmoveNumber() != 1) {
-        std::cerr << "FAIL FEN parser accepted numeric prefixes with trailing text\n";
-        return 1;
-    }
-    std::cout << "PASS complete FEN move-counter parsing\n";
+    const auto expectInvalidFenCounters = [](const std::string& fen, const char* name) {
+        Position invalid;
+        std::string error;
+        if (invalid.setFen(fen, &error) || invalid.occupied() != 0
+            || invalid.hash() != 0 || invalid.pawnHash() != 0 || error.empty()) {
+            std::cerr << "FAIL FEN parser accepted invalid move counters: " << name << '\n';
+            std::exit(1);
+        }
+    };
+    const std::string counterFen = "4k3/8/8/8/8/8/8/4K3 w - - ";
+    expectInvalidFenCounters(counterFen + "23tail 17", "trailing text in halfmove");
+    expectInvalidFenCounters(counterFen + "23 17tail", "trailing text in fullmove");
+    expectInvalidFenCounters(counterFen + "-1 17", "negative halfmove");
+    expectInvalidFenCounters(counterFen + "23 0", "zero fullmove");
+    expectInvalidFenCounters(counterFen + "999999999999999999999 17", "halfmove overflow");
+    expectInvalidFenCounters(counterFen + "23 999999999999999999999", "fullmove overflow");
+    std::cout << "PASS strict FEN move-counter validation\n";
 
     Position extraFenField;
     std::string fenError;
