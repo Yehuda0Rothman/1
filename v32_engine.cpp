@@ -414,6 +414,13 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
     const Bitboard enemyKing = pieces_[side_ ^ 1][KING];
     const Bitboard enemy = occupancy_[side_ ^ 1] & ~enemyKing;
     const Bitboard occ = occupied();
+    const auto appendTargets = [&](int from, Bitboard targets) {
+        while (targets) {
+            const int to = popLsb(targets);
+            const auto flags = static_cast<std::uint8_t>((enemy & bit(to)) ? FLAG_CAPTURE : 0);
+            moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, flags});
+        }
+    };
 
     Bitboard pawns = pieces_[side_][PAWN];
     while (pawns) {
@@ -449,10 +456,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int from = popLsb(knights);
         Bitboard targets = knightAttacks(from) & ~own & ~enemyKing;
         if (capturesOnly) targets &= enemy;
-        while (targets) {
-            const int to = popLsb(targets);
-            moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, static_cast<std::uint8_t>((enemy & bit(to)) ? FLAG_CAPTURE : 0)});
-        }
+        appendTargets(from, targets);
     }
 
     for (int type : {BISHOP, ROOK, QUEEN}) {
@@ -461,10 +465,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
             const int from = popLsb(sliders);
             Bitboard targets = slidingAttacks(from, occ, type != ROOK, type != BISHOP) & ~own & ~enemyKing;
             if (capturesOnly) targets &= enemy;
-            while (targets) {
-                const int to = popLsb(targets);
-                moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, static_cast<std::uint8_t>((enemy & bit(to)) ? FLAG_CAPTURE : 0)});
-            }
+            appendTargets(from, targets);
         }
     }
 
@@ -473,10 +474,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int from = popLsb(kings);
         Bitboard targets = kingAttacks(from) & ~own & ~enemyKing;
         if (capturesOnly) targets &= enemy;
-        while (targets) {
-            const int to = popLsb(targets);
-            moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, static_cast<std::uint8_t>((enemy & bit(to)) ? FLAG_CAPTURE : 0)});
-        }
+        appendTargets(from, targets);
         if (capturesOnly || inCheck(side_)) continue;
         const int home = side_ == WHITE ? 4 : 60;
         const int rookCode = pieceCode(side_, ROOK);
