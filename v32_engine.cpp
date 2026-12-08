@@ -1256,22 +1256,20 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     // Null-move pruning is disabled in check and in pawn-only / low-material endings.
     const int nonPawn = std::popcount(position.occupancy_[position.side_] & ~position.pieces_[position.side_][PAWN] & ~position.pieces_[position.side_][KING]);
     if (allowNull && !check && depth >= 3 && nonPawn >= 2 && beta < MATE_SCORE_THRESHOLD) {
+        const int reduction = 2 + depth / 5;
         int score;
         {
             NullMoveGuard guard(position);
-            const int reduction = 2 + depth / 5;
             score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1,
                              ply + 1, false, 0, SearchHistoryContext{});
         }
         if (score >= beta) {
             // At deeper nodes, verify a null-move cutoff with a reduced search of the real position.
             // This catches many zugzwang and shallow-horizon false cutoffs.
-            if (depth >= 9) {
-                const int verificationScore = negamax(position, depth - reduction, beta - 1, beta,
-                                                      ply, false, childExtensionBudget, previous);
-                if (verificationScore < beta) continue;
-            }
-            return beta;
+            if (depth < 9
+                || negamax(position, depth - reduction, beta - 1, beta,
+                           ply, false, childExtensionBudget, previous) >= beta)
+                return beta;
         }
     }
 
