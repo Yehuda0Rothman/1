@@ -8,7 +8,6 @@ import select
 import statistics
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 POSITIONS = [
@@ -21,7 +20,7 @@ POSITIONS = [
 ]
 
 INFO = re.compile(
-    r"\\bdepth (\\d+) nodes (\\d+) time (\\d+) score (cp|mate) (-?\\d+)\\b"
+    r"\bdepth (\d+) nodes (\d+) time (\d+) score (cp|mate) (-?\d+)\b"
 )
 
 
@@ -32,7 +31,7 @@ def read_line(process: subprocess.Popen[str], timeout: float = 180.0) -> str:
     line = process.stdout.readline()
     if not line:
         raise RuntimeError(f"Engine exited unexpectedly (code {process.poll()})")
-    return line.rstrip("\\r\\n")
+    return line.rstrip("\r\n")
 
 
 def run_search(engine: Path, fen: str, node_limit: int) -> dict[str, int | str]:
@@ -46,16 +45,16 @@ def run_search(engine: Path, fen: str, node_limit: int) -> dict[str, int | str]:
     )
     try:
         assert process.stdin is not None
-        process.stdin.write("uci\\n")
+        process.stdin.write("uci\n")
         process.stdin.flush()
         while read_line(process) != "uciok":
             pass
-        process.stdin.write("isready\\n")
+        process.stdin.write("isready\n")
         process.stdin.flush()
         while read_line(process) != "readyok":
             pass
 
-        process.stdin.write(f"position fen {fen}\\ngo nodes {node_limit}\\n")
+        process.stdin.write(f"position fen {fen}\ngo nodes {node_limit}\n")
         process.stdin.flush()
         info: dict[str, int | str] | None = None
         best_move = ""
@@ -80,7 +79,7 @@ def run_search(engine: Path, fen: str, node_limit: int) -> dict[str, int | str]:
     finally:
         if process.poll() is None:
             assert process.stdin is not None
-            process.stdin.write("quit\\n")
+            process.stdin.write("quit\n")
             process.stdin.flush()
             try:
                 process.wait(timeout=5)
@@ -127,8 +126,8 @@ def main() -> int:
             candidate = results["candidate"]
             if outcome(base) != outcome(candidate):
                 print(
-                    f"FAIL {name}, run {run_index + 1}: search results differ\\n"
-                    f"  baseline:  {base}\\n  candidate: {candidate}",
+                    f"FAIL {name}, run {run_index + 1}: search results differ\n"
+                    f"  baseline:  {base}\n  candidate: {candidate}",
                     file=sys.stderr,
                 )
                 return 1
@@ -146,7 +145,7 @@ def main() -> int:
             flush=True,
         )
 
-    print("\\nPer-position median search time:")
+    print("\nPer-position median search time:")
     for name, _ in POSITIONS:
         base_ms = statistics.median(baseline_times[name])
         candidate_ms = statistics.median(candidate_times[name])
@@ -161,7 +160,7 @@ def main() -> int:
         for base, candidate in round_totals
         if candidate > 0
     ]
-    print("\\nOverall paired-run speedup (median): "
+    print("\nOverall paired-run speedup (median): "
           f"{statistics.median(paired_speedups):+.2f}%")
     print("PASS: every search returned identical depth, nodes, score and best move.")
     return 0
