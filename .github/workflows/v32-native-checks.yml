@@ -40,3 +40,30 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
           cmake --build build-sanitized --parallel 2
           ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-sanitized --output-on-failure
+
+  cleanup-verification-benchmark:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'bench/cleanup-verification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Build pre-cleanup baseline and candidate
+        run: |
+          set -euo pipefail
+          BASELINE_REF=71138822dc0b174c06824ada3489c49145a13579
+          git fetch --no-tags origin "$BASELINE_REF"
+          git worktree add --detach ../v32-baseline FETCH_HEAD
+          cmake -S ../v32-baseline -B ../v32-baseline/build -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=OFF
+          cmake --build ../v32-baseline/build --parallel 2
+          cmake -S . -B build-benchmark -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=OFF
+          cmake --build build-benchmark --parallel 2
+
+      - name: Compare identical searches and measure speed
+        run: |
+          python3 tools/compare_builds.py \
+            --baseline ../v32-baseline/build/v32-engine \
+            --candidate build-benchmark/v32-engine \
+            --nodes 500000 --runs 5
