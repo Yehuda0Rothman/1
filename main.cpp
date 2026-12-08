@@ -111,11 +111,12 @@ int main() {
                     bool parsed = false;
                     const Move wanted = Position::parseUciMove(token, position, &parsed);
                     if (!parsed) { std::cout << "info string illegal move in position command: " << token << "\n"; break; }
-                    if (!position.isLegalMove(wanted)) {
+                    try {
+                        position.makeMove(wanted);
+                    } catch (const std::invalid_argument&) {
                         std::cout << "info string rejected illegal move: " << token << "\n";
                         break;
                     }
-                    position.makeMove(wanted);
                 }
             }
         } else if (command == "go") {
