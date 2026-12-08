@@ -1,5 +1,6 @@
 #include "v32_engine.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <string>
