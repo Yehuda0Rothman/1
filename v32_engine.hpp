@@ -141,6 +141,7 @@ public:
 
 private:
     static constexpr std::size_t PAWN_HISTORY_SIZE = 2048;
+    static constexpr std::size_t PAWN_HISTORY_MASK = PAWN_HISTORY_SIZE - 1;
     static constexpr int LOW_PLY_HISTORY_SIZE = 5;
     static constexpr std::array<int, 3> CONTINUATION_DISTANCES{0, 1, 3};
     enum Bound : std::uint8_t { EXACT = 1, LOWER = 2, UPPER = 3 };
