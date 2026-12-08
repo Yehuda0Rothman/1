@@ -855,7 +855,12 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
 
 std::string Position::moveToUci(const Move& move) {
     std::string out = squareName(move.from) + squareName(move.to);
-    if (move.promotion) out.push_back(PIECE_CHARS[move.promotion - 1]);
+    if (move.promotion) {
+        const int type = static_cast<int>(move.promotion) - 1;
+        if (type < KNIGHT || type > QUEEN)
+            throw std::invalid_argument("Invalid promotion piece in move");
+        out.push_back(PIECE_CHARS[type]);
+    }
     return out;
 }
 
