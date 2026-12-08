@@ -27,6 +27,7 @@ constexpr int NO_SQUARE = -1;
 constexpr int MAX_PLY = 128;
 constexpr int MATE_SCORE = 30000;
 constexpr int INF_SCORE = 32000;
+constexpr int MATE_SCORE_THRESHOLD = MATE_SCORE - MAX_PLY;
 
 struct Move {
     std::uint8_t from = 0;

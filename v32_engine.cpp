@@ -785,8 +785,8 @@ int Engine::scoreFromTT(int score, int ply) const {
     return scoreToTT(score, -ply);
 }
 int Engine::scoreToTT(int score, int ply) const {
-    if (score > MATE_SCORE - MAX_PLY) return score + ply;
-    if (score < -MATE_SCORE + MAX_PLY) return score - ply;
+    if (score > MATE_SCORE_THRESHOLD) return score + ply;
+    if (score < -MATE_SCORE_THRESHOLD) return score - ply;
     return score;
 }
 
@@ -937,7 +937,7 @@ int Engine::correctedEvaluation(const Position& position, int rawEvaluation) {
     preparePawnHistory(position);
     // תיקון קטן בלבד; אין לאפשר להיסטוריה להחליף את ההערכה או לקבוע מט.
     return std::clamp(rawEvaluation + correctionHistory_[position.side_][index] / 8,
-                      -MATE_SCORE + MAX_PLY, MATE_SCORE - MAX_PLY);
+                      -MATE_SCORE_THRESHOLD, MATE_SCORE_THRESHOLD);
 }
 
 void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation,
@@ -1149,7 +1149,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     const int staticEval = check ? -INF_SCORE : correctedEvaluation(position, rawStaticEval);
 
     // Reverse Futility Pruning: אם ההערכה כבר גבוהה בהרבה מהסף, חיפוש מלא מיותר.
-    if (!check && !pvNode && depth <= 5 && beta < MATE_SCORE - MAX_PLY) {
+    if (!check && !pvNode && depth <= 5 && beta < MATE_SCORE_THRESHOLD) {
         const int margin = 92 * depth;
         if (staticEval - margin >= beta) return staticEval - margin;
     }
@@ -1162,7 +1162,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
 
     // Null-move pruning is disabled in check and in pawn-only / low-material endings.
     const int nonPawn = std::popcount(position.occupancy_[position.side_] & ~position.pieces_[position.side_][PAWN] & ~position.pieces_[position.side_][KING]);
-    if (allowNull && !check && depth >= 3 && nonPawn >= 2 && beta < MATE_SCORE - MAX_PLY) {
+    if (allowNull && !check && depth >= 3 && nonPawn >= 2 && beta < MATE_SCORE_THRESHOLD) {
         int score;
         {
             NullMoveGuard guard(position);
@@ -1262,7 +1262,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     }
     if (legalCount == 0) return check ? -MATE_SCORE + ply : 0;
     const Bound bound = bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT);
-    if (!check && bound == EXACT && depth >= 2 && std::abs(bestScore) < MATE_SCORE - MAX_PLY)
+    if (!check && bound == EXACT && depth >= 2 && std::abs(bestScore) < MATE_SCORE_THRESHOLD)
         updateCorrectionHistory(position, rawStaticEval, bestScore, depth);
     storeTT(key, depth, bestScore, bound, bestMove, ply);
     return bestScore;
@@ -1341,7 +1341,7 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
             result.score = score;
             result.depth = depth;
             previousScore = score;
-            if (std::abs(score) >= MATE_SCORE - MAX_PLY) break;
+            if (std::abs(score) >= MATE_SCORE_THRESHOLD) break;
         }
     } catch (const SearchStopped&) {
         // A stop/time/node limit keeps the last fully completed iteration.

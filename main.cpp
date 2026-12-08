@@ -24,7 +24,7 @@ int asInt(const std::string& value, int fallback = 0) {
 
 void printUciScore(int score) {
     const int magnitude = score < 0 ? -score : score;
-    if (magnitude > MATE_SCORE - MAX_PLY) {
+    if (magnitude > MATE_SCORE_THRESHOLD) {
         const int plies = MATE_SCORE - magnitude;
         const int sign = score < 0 ? -1 : 1;
         const int moves = sign * ((plies + 1) / 2);
