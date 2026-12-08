@@ -20,6 +20,7 @@ constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
 constexpr std::uint8_t FLAG_DOUBLE_PAWN = 8;
 constexpr int MAX_QUIESCENCE_PLY = 24;
+constexpr int FIFTY_MOVE_RULE_PLIES = 100;
 constexpr int CASTLE_WHITE_KING_SIDE = 1;
 constexpr int CASTLE_WHITE_QUEEN_SIDE = 2;
 constexpr int CASTLE_BLACK_KING_SIDE = 4;
@@ -41,7 +42,7 @@ struct ZobristKeys {
     std::uint64_t side = 0;
     std::uint64_t castle[16]{};
     std::uint64_t epFile[8]{};
-    std::uint64_t rule50[101]{};
+    std::uint64_t rule50[FIFTY_MOVE_RULE_PLIES + 1]{};
     ZobristKeys() {
         std::uint64_t state = 0x9e3779b97f4a7c15ULL;
         auto next = [&state]() {
@@ -892,7 +893,7 @@ void Engine::checkStop() {
 }
 
 bool Engine::getDrawOrMateScore(Position& position, bool inCheck, int ply, int& score) const {
-    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
+    if (!position.nullMoveDepth_ && position.halfmove_ >= FIFTY_MOVE_RULE_PLIES) {
         score = !inCheck || hasLegalMove(position) ? 0 : -MATE_SCORE + ply;
         return true;
     }
@@ -914,7 +915,7 @@ int Engine::scoreToTT(int score, int ply) const {
 
 std::uint64_t Engine::transpositionKey(const Position& position) const {
     // The 50-move counter affects draw outcomes but is not part of repetition identity.
-    const std::size_t rule50 = static_cast<std::size_t>(std::clamp(position.halfmove_, 0, 100));
+    const std::size_t rule50 = static_cast<std::size_t>(std::clamp(position.halfmove_, 0, FIFTY_MOVE_RULE_PLIES));
     return position.hash_ ^ Z.rule50[rule50];
 }
 
@@ -1431,7 +1432,7 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
     ++age_;
     SearchResult result;
     auto rootMoves = position.legalMoves();
-    if (rootMoves.empty() || position.halfmove_ >= 100 || position.isInsufficientMaterial() || position.repetitionCount() >= 3) {
+    if (rootMoves.empty() || position.halfmove_ >= FIFTY_MOVE_RULE_PLIES || position.isInsufficientMaterial() || position.repetitionCount() >= 3) {
         result.score = rootMoves.empty() && position.inCheck(position.side_) ? -MATE_SCORE : 0;
         return result;
     }
