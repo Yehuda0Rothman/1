@@ -184,7 +184,6 @@ int main() {
     std::cout << "PASS threefold repetition in speculative line and history rollback\\n";
 
     Position walk(start);
-    struct MoveUndo { Move move; Position::Undo undo; };
     std::vector<MoveUndo> played;
     std::uint64_t randomState = 0x4d595df4d0f33173ULL;
     for (int ply = 0; ply < 120; ++ply) {
