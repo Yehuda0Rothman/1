@@ -13,6 +13,38 @@ import chess
 from run_match import UciEngine, opening_position, play, result_at_ply_limit
 
 
+class UciMoveBudgetTests(unittest.TestCase):
+    def make_engine(self):
+        engine = UciEngine.__new__(UciEngine)
+        engine.name = "fake-engine"
+        engine.send = Mock()
+        engine.read_line = Mock(return_value="bestmove e2e4")
+        return engine
+
+    def test_fixed_node_budget_uses_go_nodes(self):
+        engine = self.make_engine()
+        with patch("run_match.time.monotonic", return_value=100.0):
+            move = engine.best_move(chess.Board(), 250, nodes_per_move=50000)
+
+        self.assertEqual(move, chess.Move.from_uci("e2e4"))
+        engine.send.assert_has_calls([
+            call("position startpos"),
+            call("go nodes 50000"),
+        ])
+        engine.read_line.assert_called_once_with(60.0)
+
+    def test_wall_clock_budget_remains_available(self):
+        engine = self.make_engine()
+        with patch("run_match.time.monotonic", return_value=100.0):
+            move = engine.best_move(chess.Board(), 250)
+
+        self.assertEqual(move, chess.Move.from_uci("e2e4"))
+        engine.send.assert_has_calls([
+            call("position startpos"),
+            call("go movetime 250"),
+        ])
+
+
 class MatchLimitOutcomeTests(unittest.TestCase):
     def test_checkmate_on_final_allowed_ply_is_not_recorded_as_draw(self):
         board = chess.Board("7k/6pp/5K1Q/8/8/8/8/8 w - - 0 1")
@@ -59,8 +91,8 @@ class UciStartupCleanupTests(unittest.TestCase):
             args = SimpleNamespace(
                 output_prefix=f"{folder}/match",
                 engine_a="engine-a", engine_b="engine-b",
-                name_a="A", name_b="B", hash_mb=16,
-                option_a=[], option_b=[], cwd_a=None, cwd_b=None,
+                name_a="A", name_b="B", hash_mb=16, nodes_per_move=0,
+                movetime_ms=250, option_a=[], option_b=[], cwd_a=None, cwd_b=None,
             )
             with patch("run_match.UciEngine", side_effect=[first_engine, RuntimeError("startup failed")]):
                 with self.assertRaisesRegex(RuntimeError, "startup failed"):

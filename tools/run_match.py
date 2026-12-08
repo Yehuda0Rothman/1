@@ -99,11 +99,16 @@ class UciEngine:
         self.send("isready")
         self.wait_for("readyok", 15)
 
-    def best_move(self, board: chess.Board, movetime_ms: int) -> chess.Move | None:
+    def best_move(self, board: chess.Board, movetime_ms: int, nodes_per_move: int = 0) -> chess.Move | None:
         moves = " ".join(move.uci() for move in board.move_stack)
         self.send("position startpos" + ((" moves " + moves) if moves else ""))
-        self.send(f"go movetime {movetime_ms}")
-        deadline = time.monotonic() + max(15.0, movetime_ms / 1000 * 20)
+        if nodes_per_move > 0:
+            self.send(f"go nodes {nodes_per_move}")
+            timeout_seconds = 60.0
+        else:
+            self.send(f"go movetime {movetime_ms}")
+            timeout_seconds = max(15.0, movetime_ms / 1000 * 20)
+        deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
             line = self.read_line(max(0.01, deadline - time.monotonic()))
             if line.startswith("bestmove "):
@@ -166,7 +171,9 @@ def play(args) -> dict:
         engine_b = UciEngine(args.engine_b, args.name_b, args.hash_mb, args.option_b, args.cwd_b)
         engines = (engine_a, engine_b)
         started = time.monotonic()
-        print(f"{args.name_a} vs {args.name_b}: {len(OPENINGS)} paired openings, {args.movetime_ms}ms/move", flush=True)
+        nodes_per_move = getattr(args, "nodes_per_move", 0)
+        budget_label = f"{nodes_per_move} nodes/move" if nodes_per_move > 0 else f"{args.movetime_ms}ms/move"
+        print(f"{args.name_a} vs {args.name_b}: {len(OPENINGS)} paired openings, {budget_label}", flush=True)
         for opening_name, opening_moves in OPENINGS[:args.opening_limit]:
             for a_white in (True, False):
                 game_number += 1
@@ -179,7 +186,7 @@ def play(args) -> dict:
                 game.headers["Site"] = "GitHub Actions"
                 game.headers["Round"] = str(game_number)
                 game.headers["Opening"] = opening_name
-                game.headers["TimeControl"] = f"{args.movetime_ms}ms/move"
+                game.headers["TimeControl"] = budget_label
                 game.headers["White"] = args.name_a if a_white else args.name_b
                 game.headers["Black"] = args.name_b if a_white else args.name_a
                 node = game
@@ -200,7 +207,7 @@ def play(args) -> dict:
                     a_turn = (board.turn == chess.WHITE) == a_white
                     current = engine_a if a_turn else engine_b
                     try:
-                        move = current.best_move(board, args.movetime_ms)
+                        move = current.best_move(board, args.movetime_ms, nodes_per_move)
                     except Exception as exc:
                         result = ("0-1" if a_white else "1-0") if a_turn else ("1-0" if a_white else "0-1")
                         termination = f"engine_error:{type(exc).__name__}:{exc}"
@@ -255,6 +262,8 @@ def play(args) -> dict:
         "games": games,
         "engine_a": args.name_a,
         "engine_b": args.name_b,
+        "nodes_per_move": nodes_per_move,
+        "movetime_ms": args.movetime_ms if nodes_per_move <= 0 else None,
         "engine_a_score": score_a,
         "engine_b_score": score_b,
         "engine_a_percent": (100.0 * score_a / total) if total else 0.0,
@@ -277,6 +286,8 @@ def main():
     parser.add_argument("--name-b", default="Engine B")
     parser.add_argument("--hash-mb", type=int, default=64)
     parser.add_argument("--movetime-ms", type=int, default=250)
+    parser.add_argument("--nodes-per-move", type=int, default=0,
+                        help="Use a fixed UCI node budget per move instead of wall-clock time")
     parser.add_argument("--max-plies", type=int, default=240)
     parser.add_argument("--opening-limit", type=int, default=20)
     parser.add_argument("--option-a", action="append", default=[])
@@ -287,6 +298,10 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.opening_limit <= len(OPENINGS):
         parser.error(f"--opening-limit must be between 1 and {len(OPENINGS)}")
+    if args.movetime_ms < 1:
+        parser.error("--movetime-ms must be positive")
+    if args.nodes_per_move < 0:
+        parser.error("--nodes-per-move cannot be negative")
     play(args)
 
 
