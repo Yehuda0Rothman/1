@@ -55,6 +55,7 @@ struct SearchResult {
 };
 
 class Position;
+class MoveGuard;
 
 // Static Exchange Evaluation: estimates the material result of a capture sequence.
 // Returns a centipawn score from the side-to-move perspective.
@@ -86,6 +87,10 @@ public:
     [[nodiscard]] bool isInsufficientMaterial() const;
 
     struct Undo {
+        Undo() = default;
+
+    private:
+        friend class Position;
         int movedPiece = 0;
         int capturedPiece = 0;
         int capturedSquare = NO_SQUARE;
@@ -94,7 +99,9 @@ public:
         int oldHalfmove = 0;
         int oldFullmove = 1;
         std::uint64_t oldHash = 0;
+        std::uint64_t newHash = 0;
         std::uint8_t oldNullMoveDepth = 0;
+        Move appliedMove{};
     };
 
     Undo makeMove(const Move& move);
@@ -107,6 +114,10 @@ public:
     static std::string moveToUci(const Move& move);
 
 private:
+    friend class MoveGuard;
+    Undo makeMoveUnchecked(const Move& move);
+    void unmakeMoveUnchecked(const Move& move, const Undo& undo);
+
     std::array<int, BOARD_SQUARE_COUNT> board_{}; // 0 = empty; otherwise side * PIECE_TYPE_COUNT + type + 1
     std::array<std::array<Bitboard, PIECE_TYPE_COUNT>, 2> pieces_{};
     std::array<Bitboard, 2> occupancy_{};
