@@ -330,6 +330,31 @@ int main() {
     }
     nestedNullUndo.unmakeMove(nestedBlackMove, nestedMoveToken);
     nestedNullUndo.unmakeNullMove(nestedNullToken);
+
+    // Reusing a previously populated normal Undo object for makeNullMove()
+    // must also change its kind, so unmakeMove() cannot mistake it for the old move.
+    Position reusedTokenPosition;
+    bool reusedMoveParsed = false;
+    const Move reusedMove = Position::parseUciMove("e2e4", reusedTokenPosition, &reusedMoveParsed);
+    if (!reusedMoveParsed) {
+        std::cerr << "FAIL reused Undo test could not parse e2e4" << std::endl;
+        return 1;
+    }
+    Position::Undo reusedToken = reusedTokenPosition.makeMove(reusedMove);
+    reusedTokenPosition.unmakeMove(reusedMove, reusedToken);
+    reusedTokenPosition.makeNullMove(reusedToken);
+    const std::string reusedNullFen = reusedTokenPosition.fen();
+    bool wrongMoveUndoRejected = false;
+    try {
+        reusedTokenPosition.unmakeMove(reusedMove, reusedToken);
+    } catch (const std::invalid_argument&) {
+        wrongMoveUndoRejected = true;
+    }
+    if (!wrongMoveUndoRejected || reusedTokenPosition.fen() != reusedNullFen) {
+        std::cerr << "FAIL null-move Undo was accepted by unmakeMove after token reuse" << std::endl;
+        return 1;
+    }
+    reusedTokenPosition.unmakeNullMove(reusedToken);
     std::cout << "PASS normal and null-move Undo tokens cannot be interchanged" << std::endl;
 
     // The repetition hash omits an uncapturable en-passant right. A null-move
