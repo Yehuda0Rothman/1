@@ -26,7 +26,7 @@ V32_KEEPALIVE int v32_set_fen(const char* fen) {
 V32_KEEPALIVE const char* v32_search(int depth, int moveTimeMs) {
     engine.resetStop();
     v32::SearchLimits limits;
-    limits.depth = std::clamp(depth, 1, v32::MAX_SEARCH_DEPTH);
+    limits.depth = depth;
     limits.moveTimeMs = std::max(0, moveTimeMs);
     const auto result = engine.search(position, limits);
     lastBestMove = result.hasMove ? v32::Position::moveToUci(result.bestMove) : "0000";
