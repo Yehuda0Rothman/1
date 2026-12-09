@@ -142,6 +142,15 @@ int main() {
         std::cerr << "FAIL UCI parser rejected or misformatted a valid promotion\n";
         return 1;
     }
+
+    Position blackPromotion("4k3/8/8/8/8/8/6p1/4K2R b - - 0 1");
+    bool blackPromotionParsed = false;
+    const Move blackPromotionMove = Position::parseUciMove("g2h1q", blackPromotion, &blackPromotionParsed);
+    if (!blackPromotionParsed || blackPromotionMove.promotion != QUEEN + 1
+        || Position::moveToUci(blackPromotionMove) != "g2h1q") {
+        std::cerr << "FAIL UCI parser rejected or misformatted a valid Black promotion\n";
+        return 1;
+    }
     for (const Move& invalidSquares : {Move{255, 1, 0, 0}, Move{1, 64, 0, 0}, Move{1, 1, 0, 0}}) {
         bool rejected = false;
         try {
