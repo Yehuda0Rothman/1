@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse
 from pathlib import Path
-from review_stockfish_transitions import read_csv, review_candidates, write_csv
+from review_stockfish_transitions import read_csv, review_candidates, write_assessment_table, write_csv
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -34,13 +34,10 @@ def main():
         ),
     )
     write_csv(a.output/"large-cp-loss-review.csv",results)
-    counts={}
-    for row in results: counts[row["assessment"]]=counts.get(row["assessment"],0)+1
     with (a.output/"summary.md").open("w",encoding="utf-8") as f:
         f.write("# Remaining large CP-loss review\n\n")
         f.write(f"- Engine: {engine_name}\n- Depth: {a.depth}\n- Threshold: {a.threshold_cp} cp\n- Positions reviewed: {len(results)}\n\n")
-        f.write("| Assessment | Count |\n|---|---:|\n")
-        for name,count in sorted(counts.items()): f.write(f"| {name} | {count} |\n")
+        write_assessment_table(f, results)
         f.write("\nA played move that matches Stockfish's unrestricted best move is assigned zero loss, avoiding independent-search noise. Mate distances are not converted into centipawns.\n")
     print(f"Completed {len(results)} reviews.",flush=True)
     return 0

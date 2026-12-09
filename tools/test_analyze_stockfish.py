@@ -1,4 +1,5 @@
 import unittest
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -6,7 +7,7 @@ import chess
 import chess.engine
 
 from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, split_score
-from review_stockfish_transitions import review_candidates
+from review_stockfish_transitions import review_candidates, write_assessment_table
 
 class ReviewCandidateTests(unittest.TestCase):
     def test_shared_review_uses_same_root_and_classifies_cp_loss(self):
@@ -68,6 +69,26 @@ class DeepReviewTests(unittest.TestCase):
         self.assertEqual(results[0]["review_loss_cp"], 250)
         self.assertEqual(results[0]["review_best_eval"], "+3.00")
         self.assertEqual(results[0]["review_played_eval"], "+0.50")
+
+
+class AssessmentTableTests(unittest.TestCase):
+    def test_assessment_counts_are_sorted_and_match_report_format(self):
+        output = StringIO()
+        results = [
+            {"assessment": "confirmed_blunder"},
+            {"assessment": "small_or_no_cp_loss"},
+            {"assessment": "confirmed_blunder"},
+        ]
+
+        write_assessment_table(output, results)
+
+        self.assertEqual(
+            output.getvalue(),
+            "| Assessment | Count |\n"
+            "|---|---:|\n"
+            "| confirmed_blunder | 2 |\n"
+            "| small_or_no_cp_loss | 1 |\n",
+        )
 
 
 class ScoreTests(unittest.TestCase):

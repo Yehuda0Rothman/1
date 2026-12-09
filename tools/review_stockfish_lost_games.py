@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import chess.pgn
-from review_stockfish_transitions import read_csv, review_candidates, write_csv
+from review_stockfish_transitions import read_csv, review_candidates, write_assessment_table, write_csv
 
 def candidate_lost_games(pgn_path):
     lost=set()
@@ -56,14 +56,11 @@ def main():
         ),
     )
     write_csv(a.output/"candidate-lost-game-review.csv",results)
-    counts={}
-    for row in results: counts[row["assessment"]]=counts.get(row["assessment"],0)+1
     with (a.output/"summary.md").open("w",encoding="utf-8") as f:
         f.write("# V32 candidate: D20 review of moves in lost games\n\n")
         f.write(f"- Engine: {engine_name}\n- Depth: {a.depth}\n- Candidate losses: {len(lost_games)} games\n")
         f.write(f"- D15 threshold: {a.threshold_cp} cp\n- Positions reviewed: {len(results)}\n\n")
-        f.write("| Assessment | Count |\n|---|---:|\n")
-        for name,count in sorted(counts.items()): f.write(f"| {name} | {count} |\n")
+        write_assessment_table(f, results)
         f.write("\nThe review compares the best move and the played move from the same position. If the played move is also Stockfish's depth-20 best move, the loss is forced to zero to avoid independent-search noise. Mate scores remain separate from centipawns.\n")
     print(f"Completed {len(results)} positions in {len(lost_games)} lost games.",flush=True)
     return 0
