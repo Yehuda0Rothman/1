@@ -19,6 +19,10 @@ struct EngineTestAccess {
 } // namespace v32
 
 int main() {
+    if (!Move{}.isNull() || Move{0, 0, KNIGHT + 1, 0}.isNull()) {
+        std::cerr << "FAIL Move::isNull misclassified a malformed promotion move" << std::endl;
+        return 1;
+    }
     Engine engine(16);
     Position maximumPlyMate("7k/6Qp/5K2/8/8/8/8/8 b - - 1 1");
     Position maximumPlyStalemate("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
