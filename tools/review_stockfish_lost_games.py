@@ -6,7 +6,7 @@ from pathlib import Path
 import chess.pgn
 from review_stockfish_transitions import (
     add_review_arguments, load_review_inputs, review_candidates,
-    write_assessment_table, write_csv,
+    select_unreviewed_cp_losses, write_assessment_table, write_csv,
 )
 
 def candidate_lost_games(pgn_path):
@@ -33,15 +33,10 @@ def main():
     a=p.parse_args()
     moves, seen = load_review_inputs(a.input_dir)
     lost_games=candidate_lost_games(a.pgn)
-    candidates=[
-        r for r in moves
-        if r["player"]=="V32 pawn-structure"
-        and int(r["game"]) in lost_games
-        and r["eval_loss_cp"]!=""
-        and int(r["eval_loss_cp"])>=a.threshold_cp
-        and (int(r["game"]),int(r["ply"])) not in seen
+    candidates = [
+        row for row in select_unreviewed_cp_losses(moves, seen, a.threshold_cp)
+        if row["player"] == "V32 pawn-structure" and int(row["game"]) in lost_games
     ]
-    candidates.sort(key=lambda r:int(r["eval_loss_cp"]),reverse=True)
     a.output.mkdir(parents=True,exist_ok=True)
     engine_name, results = review_candidates(
         a.engine, candidates, a.depth, a.threads, a.hash,
