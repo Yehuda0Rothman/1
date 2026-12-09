@@ -5,10 +5,8 @@ import argparse, csv
 from pathlib import Path
 import chess, chess.engine
 from analyze_stockfish import (
-    format_eval, pv_san, review_position, write_csv,
+    MATE_REVIEW_CLASSES, format_eval, pv_san, review_position, write_csv,
 )
-
-MATE_CLASSES = {"possible_mate_blunder", "missed_forced_mate", "mate_swing", "mate_found_after_best_move"}
 
 
 def assess(best_cp, best_mate, played_cp, played_mate, same_move, cp_loss):
@@ -132,7 +130,7 @@ def main():
     add_review_arguments(p)
     a=p.parse_args()
     moves, seen = load_review_inputs(a.input_dir)
-    candidates=[r for r in moves if r["classification"] in MATE_CLASSES and (int(r["game"]),int(r["ply"])) not in seen]
+    candidates=[r for r in moves if r["classification"] in MATE_REVIEW_CLASSES and (int(r["game"]),int(r["ply"])) not in seen]
     a.output.mkdir(parents=True,exist_ok=True)
     engine_name, results = review_candidates(
         a.engine, candidates, a.depth, a.threads, a.hash,
