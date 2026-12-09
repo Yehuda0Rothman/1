@@ -144,6 +144,13 @@ def opening_position(name: str, moves: list[str]) -> chess.Board:
     return board
 
 
+def add_opening_line(game: chess.pgn.Game, board: chess.Board):
+    node = game
+    for move in board.move_stack:
+        node = node.add_variation(move)
+    return node
+
+
 def result_at_ply_limit(board: chess.Board) -> tuple[str, str]:
     """Use the final board outcome before adjudicating a max-plies draw."""
     outcome = board.outcome(claim_draw=True)
@@ -189,12 +196,7 @@ def play(args) -> dict:
                 game.headers["TimeControl"] = budget_label
                 game.headers["White"] = args.name_a if a_white else args.name_b
                 game.headers["Black"] = args.name_b if a_white else args.name_a
-                node = game
-                pgn_board = chess.Board()
-                for uci in opening_moves:
-                    move = pgn_board.parse_uci(uci)
-                    node = node.add_variation(move)
-                    pgn_board.push(move)
+                node = add_opening_line(game, board)
 
                 result: str
                 termination = "max_plies"

@@ -10,7 +10,7 @@ from unittest.mock import Mock, call, patch
 
 import chess
 
-from run_match import UciEngine, opening_position, play, result_at_ply_limit
+from run_match import UciEngine, add_opening_line, opening_position, play, result_at_ply_limit
 
 
 class UciMoveBudgetTests(unittest.TestCase):
@@ -69,6 +69,15 @@ class OpeningPositionValidationTests(unittest.TestCase):
         board = opening_position("Two-ply test", ["e2e4", "e7e5"])
         self.assertEqual(len(board.move_stack), 2)
         self.assertEqual(board.turn, chess.WHITE)
+
+    def test_pgn_opening_line_reuses_the_validated_board_history(self):
+        board = opening_position("Two-ply test", ["e2e4", "e7e5"])
+        game = chess.pgn.Game()
+
+        last_node = add_opening_line(game, board)
+
+        self.assertEqual(list(game.mainline_moves()), board.move_stack)
+        self.assertEqual(last_node.board().fen(), board.fen())
 
 
 class UciStartupCleanupTests(unittest.TestCase):
