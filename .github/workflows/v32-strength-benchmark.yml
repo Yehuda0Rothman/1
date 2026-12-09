@@ -42,7 +42,7 @@ jobs:
           path: candidate
 
       - name: Set up python-chess
-        uses: ./baseline/.github/actions/setup-python-chess
+        uses: ./candidate/.github/actions/setup-python-chess
 
       - name: Build baseline engine
         run: |
