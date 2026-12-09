@@ -244,7 +244,6 @@ private:
 };
 
 bool findGeneratedMove(const Position& position, const Move& requested, Move& canonical) {
-    if (requested.from >= BOARD_SQUARE_COUNT || requested.to >= BOARD_SQUARE_COUNT) return false;
     const auto candidates = position.pseudoMoves(false);
     const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
         return candidate.from == requested.from && candidate.to == requested.to
