@@ -119,6 +119,7 @@ public:
         std::uint64_t oldStateToken = 0;
         std::uint64_t newStateToken = 0;
         std::uint8_t oldNullMoveDepth = 0;
+        bool isNullMove = false;
         Move appliedMove{};
     };
 
