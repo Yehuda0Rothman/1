@@ -7,6 +7,7 @@ on:
       - "v32_engine.cpp"
       - "v32_engine.hpp"
       - "tools/run_match.py"
+      - ".github/actions/setup-python-chess/action.yml"
   workflow_dispatch:
     inputs:
       baseline_ref:
@@ -40,8 +41,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || inputs.candidate_ref || github.sha }}
           path: candidate
 
-      - name: Install python-chess
-        run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
+      - name: Set up python-chess
+        uses: ./baseline/.github/actions/setup-python-chess
 
       - name: Build baseline engine
         run: |
