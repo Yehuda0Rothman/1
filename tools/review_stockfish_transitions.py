@@ -52,6 +52,18 @@ def load_review_inputs(input_dir: Path) -> tuple[list[dict[str, str]], set[tuple
     return moves, seen
 
 
+def select_unreviewed_cp_losses(moves: list[dict[str, str]], seen: set[tuple[int, int]],
+                                threshold_cp: int) -> list[dict[str, str]]:
+    candidates = [
+        row for row in moves
+        if row["eval_loss_cp"] != ""
+        and int(row["eval_loss_cp"]) >= threshold_cp
+        and (int(row["game"]), int(row["ply"])) not in seen
+    ]
+    candidates.sort(key=lambda row: int(row["eval_loss_cp"]), reverse=True)
+    return candidates
+
+
 def write_assessment_table(output, results):
     counts = {}
     for row in results:
