@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 import chess
 import chess.engine
 
-from analyze_stockfish import classify, deep_review, format_eval, split_score
-from review_stockfish_transitions import comparison_cp_loss, review_candidates
+from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, split_score
+from review_stockfish_transitions import review_candidates
 
 class ReviewCandidateTests(unittest.TestCase):
     def test_shared_review_uses_same_root_and_classifies_cp_loss(self):
