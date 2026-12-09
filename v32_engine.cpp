@@ -1509,7 +1509,7 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
     result.bestMove = rootMoves.front();
     result.hasMove = true;
     int previousScore = 0;
-    const int maxDepth = std::clamp(limits.depth, 1, 64);
+    const int maxDepth = std::clamp(limits.depth, 1, MAX_SEARCH_DEPTH);
     try {
         for (int depth = 1; depth <= maxDepth; ++depth) {
             int window = 35;
