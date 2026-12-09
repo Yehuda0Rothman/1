@@ -5,17 +5,19 @@ import argparse, csv
 from pathlib import Path
 import chess, chess.engine
 from analyze_stockfish import (
-    MATE_REVIEW_CLASSES, format_eval, pv_san, review_position, write_csv,
+    BETTER_MOVE_THRESHOLD_CP, BLUNDER_THRESHOLD_CP, INACCURACY_THRESHOLD_CP,
+    MATE_REVIEW_CLASSES, MISTAKE_THRESHOLD_CP, format_eval, pv_san,
+    review_position, write_csv,
 )
 
 
 def assess(best_cp, best_mate, played_cp, played_mate, same_move, cp_loss):
     if same_move: return "same_as_stockfish_best"
     if cp_loss is not None:
-        if cp_loss >= 200: return "confirmed_blunder"
-        if cp_loss >= 100: return "confirmed_mistake"
-        if cp_loss >= 50: return "confirmed_inaccuracy"
-        if cp_loss <= -50: return "played_move_scores_better"
+        if cp_loss >= BLUNDER_THRESHOLD_CP: return "confirmed_blunder"
+        if cp_loss >= MISTAKE_THRESHOLD_CP: return "confirmed_mistake"
+        if cp_loss >= INACCURACY_THRESHOLD_CP: return "confirmed_inaccuracy"
+        if cp_loss <= -BETTER_MOVE_THRESHOLD_CP: return "played_move_scores_better"
         return "small_or_no_cp_loss"
     if best_cp is not None and played_mate is not None:
         if played_mate < 0: return "played_move_allows_forced_mate"
