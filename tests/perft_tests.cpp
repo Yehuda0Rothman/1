@@ -568,7 +568,23 @@ int main() {
         return 1;
     }
     enPassantStart.unmakeMove(doublePush, doublePushUndo);
-    std::cout << "PASS FEN reload preserves piece, pawn, side and en-passant hashes\n";
+
+    Position castlingStart("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+    bool rookMoveParsed = false;
+    const Move rookMove = Position::parseUciMove("a1a2", castlingStart, &rookMoveParsed);
+    if (!rookMoveParsed) {
+        std::cerr << "FAIL castling-right hash test could not parse a1a2\n";
+        return 1;
+    }
+    const auto rookMoveUndo = castlingStart.makeMove(rookMove);
+    Position reloadedCastling(castlingStart.fen());
+    if (reloadedCastling.hash() != castlingStart.hash()
+        || reloadedCastling.pawnHash() != castlingStart.pawnHash()) {
+        std::cerr << "FAIL FEN reload changed hashes after castling rights changed\n";
+        return 1;
+    }
+    castlingStart.unmakeMove(rookMove, rookMoveUndo);
+    std::cout << "PASS FEN reload preserves piece, pawn, side, castling and en-passant hashes\n";
 
     std::cout << "PASS en-passant FEN validates double-pawn state\n";
     std::cout << "PASS en-passant hashing respects actual legal captures\n";
