@@ -37,6 +37,17 @@ jobs:
       - name: Test analyzer
         run: python3 -m unittest discover -s tools -p 'test_*.py' -v
 
+  validate-stockfish-setup:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Stockfish 19
+        uses: ./.github/actions/setup-stockfish19
+      - name: Verify executable is available to following steps
+        run: test -x "$STOCKFISH"
+
   stockfish-depth15-analysis:
     needs: test-analyzer
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.analyze_match == true)
