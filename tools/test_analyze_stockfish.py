@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import chess
 import chess.engine
 
-from analyze_stockfish import classify, format_eval, split_score
+from analyze_stockfish import classify, deep_review, format_eval, split_score
 from review_stockfish_transitions import comparison_cp_loss, review_candidates
 
 class ReviewCandidateTests(unittest.TestCase):
@@ -41,6 +41,33 @@ class ReviewCandidateTests(unittest.TestCase):
         self.assertEqual(results[0]["review_loss_cp"], 250)
         self.assertEqual(results[0]["assessment"], "confirmed_blunder")
         self.assertEqual(results[0]["depth15_classification"], "mistake")
+
+
+class DeepReviewTests(unittest.TestCase):
+    def test_deep_review_reuses_same_root_comparison_and_keeps_report_fields(self):
+        board = chess.Board()
+        best_move = chess.Move.from_uci("e2e4")
+        played_move = chess.Move.from_uci("d2d4")
+        engine = Mock()
+        engine.analyse.side_effect = [
+            {"score": chess.engine.PovScore(chess.engine.Cp(300), chess.WHITE), "pv": [best_move]},
+            {"score": chess.engine.PovScore(chess.engine.Cp(50), chess.WHITE), "pv": [played_move]},
+        ]
+        row = {
+            "game": "1", "opening": "Test", "ply": "1", "move_number": "1",
+            "player": "White", "color": "White", "move": "d4", "uci": "d2d4",
+            "stockfish_best": "e4", "eval_loss_cp": "250", "classification": "blunder",
+            "fen_before": board.fen(),
+        }
+
+        results = deep_review(engine, [row], depth=20, top=1)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["review_best_move"], "e4")
+        self.assertEqual(results[0]["review_best_move_played"], 0)
+        self.assertEqual(results[0]["review_loss_cp"], 250)
+        self.assertEqual(results[0]["review_best_eval"], "+3.00")
+        self.assertEqual(results[0]["review_played_eval"], "+0.50")
 
 
 class ScoreTests(unittest.TestCase):
