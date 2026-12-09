@@ -603,16 +603,12 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
     return moves;
 }
 
-bool Position::findPseudoLegalMove(const Move& move, Move& canonical) const {
-    return findGeneratedMove(*this, move, canonical);
-}
-
 Position::Undo Position::makeMove(const Move& move) {
     if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT)
         throw std::invalid_argument("Move square is outside the board");
 
     Move canonical;
-    if (!findPseudoLegalMove(move, canonical))
+    if (!findGeneratedMove(*this, move, canonical))
         throw std::invalid_argument("Move is not pseudo-legal in this position");
     const int movingSide = side_;
     Undo undo = makeMoveUnchecked(canonical, true);
@@ -766,7 +762,7 @@ std::vector<Move> Position::legalMoves() {
 bool Position::isLegalMove(const Move& move) {
     // Resolve caller input to a generated move so forged flags are never trusted.
     Move canonical;
-    if (!findPseudoLegalMove(move, canonical)) return false;
+    if (!findGeneratedMove(*this, move, canonical)) return false;
 
     const int movingSide = side_;
     MoveGuard guard(*this, canonical);
