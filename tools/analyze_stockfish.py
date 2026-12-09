@@ -75,6 +75,23 @@ def review_position(engine, board, played_move, depth):
     }
 
 
+def summarize_player_rows(rows):
+    cp_rows = [row for row in rows if row["loss_cp"] is not None]
+    positive_losses = [max(0, row["loss_cp"]) for row in cp_rows]
+    move_count = len(rows)
+    return {
+        "moves": move_count,
+        "cp_scored": len(cp_rows),
+        "mean_positive_loss_cp": round(statistics.mean(positive_losses), 1) if positive_losses else 0,
+        "best_move_rate_pct": round(100 * sum(row["best"] for row in rows) / move_count, 1) if move_count else 0,
+        "inaccuracies": sum(row["class"] == "inaccuracy" for row in rows),
+        "mistakes": sum(row["class"] == "mistake" for row in rows),
+        "blunders": sum(row["class"] == "blunder" for row in rows),
+        "mate_transitions": sum(row["loss_cp"] is None for row in rows),
+        "possible_mate_blunders": sum(row["class"] == "possible_mate_blunder" for row in rows),
+    }
+
+
 def deep_review(engine, rows, depth, top):
     cp = [r for r in rows if r["eval_loss_cp"] != "" and int(r["eval_loss_cp"]) >= 100]
     cp.sort(key=lambda r: int(r["eval_loss_cp"]), reverse=True)
@@ -128,7 +145,7 @@ def main():
                 games+=1; white=game.headers.get("White","White"); black=game.headers.get("Black","Black")
                 opening=game.headers.get("Opening","Unknown"); board=game.board()
                 pre=engine.analyse(board,chess.engine.Limit(depth=a.depth))
-                per_game=defaultdict(list); losses=defaultdict(list); ply=0
+                per_game=defaultdict(list); ply=0
                 for move in game.mainline_moves():
                     ply+=1; color=board.turn; player=white if color else black
                     san=board.san(move); fen=board.fen()
@@ -142,7 +159,6 @@ def main():
                     cls=classify(loss,bmate,amate,bestplayed)
                     row={"loss_cp":loss,"best":bestplayed,"class":cls}
                     per_game[player].append(row); player_rows[player].append(row)
-                    if loss is not None: losses[player].append(max(0,loss))
                     moves.append({
                         "game":games,"opening":opening,"ply":ply,"move_number":(ply+1)//2,
                         "color":"White" if color else "Black","player":player,"move":san,"uci":move.uci(),
@@ -157,31 +173,30 @@ def main():
                     })
                     pre=post
                 for player, rows in per_game.items():
-                    vals=losses[player]
-                    game_rows.append({"game":games,"opening":opening,"player":player,
-                        "moves":len(rows),"cp_scored_moves":sum(x["loss_cp"] is not None for x in rows),
-                        "mean_positive_loss_cp":round(statistics.mean(vals),1) if vals else 0,
-                        "inaccuracies":sum(x["class"]=="inaccuracy" for x in rows),
-                        "mistakes":sum(x["class"]=="mistake" for x in rows),
-                        "blunders":sum(x["class"]=="blunder" for x in rows),
-                        "mate_transitions":sum(x["loss_cp"] is None for x in rows),
-                        "best_move_rate_pct":round(100*sum(x["best"] for x in rows)/len(rows),1)})
+                    summary = summarize_player_rows(rows)
+                    game_rows.append({
+                        "game": games,
+                        "opening": opening,
+                        "player": player,
+                        "moves": summary["moves"],
+                        "cp_scored_moves": summary["cp_scored"],
+                        "mean_positive_loss_cp": summary["mean_positive_loss_cp"],
+                        "inaccuracies": summary["inaccuracies"],
+                        "mistakes": summary["mistakes"],
+                        "blunders": summary["blunders"],
+                        "mate_transitions": summary["mate_transitions"],
+                        "best_move_rate_pct": summary["best_move_rate_pct"],
+                    })
                 if games%5==0: print(f"Analyzed {games}/40 games ({len(moves)} plies)",flush=True)
         reviewed=deep_review(engine,moves,a.review_depth,a.review_top)
     finally:
         engine.quit()
     write_csv(a.output/"moves.csv",moves); write_csv(a.output/"game-player-summary.csv",game_rows)
     write_csv(a.output/"critical-move-review.csv",reviewed)
-    agg=[]
-    for player,rows in sorted(player_rows.items()):
-        cr=[r for r in rows if r["loss_cp"] is not None]; vals=[max(0,r["loss_cp"]) for r in cr]
-        agg.append({"player":player,"moves":len(rows),"cp_scored":len(cr),
-            "mean_positive_loss_cp":round(statistics.mean(vals),1) if vals else 0,
-            "best_move_rate_pct":round(100*sum(r["best"] for r in rows)/len(rows),1),
-            "inaccuracies":sum(r["class"]=="inaccuracy" for r in rows),
-            "mistakes":sum(r["class"]=="mistake" for r in rows),"blunders":sum(r["class"]=="blunder" for r in rows),
-            "mate_transitions":sum(r["loss_cp"] is None for r in rows),
-            "possible_mate_blunders":sum(r["class"]=="possible_mate_blunder" for r in rows)})
+    agg = [
+        {"player": player, **summarize_player_rows(rows)}
+        for player, rows in sorted(player_rows.items())
+    ]
     with (a.output/"summary.md").open("w",encoding="utf-8") as f:
         f.write(f"# Stockfish 19 analysis at depth {a.depth} of V32 paired match\n\n- Games: {games}\n- Analyzed plies: {len(moves)}\n- Engine: {engine_name}\n- Deep review depth: {a.review_depth} ({len(reviewed)} positions)\n\n")
         f.write("Mate scores are shown as M+n/M-n, never converted to centipawns. CP-loss classes are counted only when both evaluations are ordinary CP scores.\n\n")

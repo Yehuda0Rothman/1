@@ -9,7 +9,10 @@ from unittest.mock import Mock, patch
 import chess
 import chess.engine
 
-from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, pv_san, split_score
+from analyze_stockfish import (
+    comparison_cp_loss, classify, deep_review, format_eval, pv_san,
+    split_score, summarize_player_rows,
+)
 from review_stockfish_transitions import (
     load_review_inputs, review_candidates, select_unreviewed_cp_losses,
     write_assessment_table,
@@ -151,6 +154,31 @@ class AssessmentTableTests(unittest.TestCase):
             "|---|---:|\n"
             "| confirmed_blunder | 2 |\n"
             "| small_or_no_cp_loss | 1 |\n",
+        )
+
+
+class PlayerSummaryTests(unittest.TestCase):
+    def test_per_game_and_tournament_metrics_share_the_same_calculation(self):
+        rows = [
+            {"loss_cp": 40, "best": True, "class": "best_or_close"},
+            {"loss_cp": None, "best": False, "class": "possible_mate_blunder"},
+            {"loss_cp": -50, "best": True, "class": "good"},
+            {"loss_cp": 120, "best": False, "class": "mistake"},
+        ]
+
+        self.assertEqual(
+            summarize_player_rows(rows),
+            {
+                "moves": 4,
+                "cp_scored": 3,
+                "mean_positive_loss_cp": 53.3,
+                "best_move_rate_pct": 50.0,
+                "inaccuracies": 0,
+                "mistakes": 1,
+                "blunders": 0,
+                "mate_transitions": 1,
+                "possible_mate_blunders": 1,
+            },
         )
 
 
