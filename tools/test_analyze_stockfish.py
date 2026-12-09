@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import chess
 import chess.engine
 
-from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, split_score
+from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, pv_san, split_score
 from review_stockfish_transitions import (
     load_review_inputs, review_candidates, select_unreviewed_cp_losses,
     write_assessment_table,
@@ -152,6 +152,19 @@ class AssessmentTableTests(unittest.TestCase):
             "| confirmed_blunder | 2 |\n"
             "| small_or_no_cp_loss | 1 |\n",
         )
+
+
+class PrincipalVariationTests(unittest.TestCase):
+    def test_san_conversion_uses_and_preserves_the_original_position(self):
+        board = chess.Board()
+        original_fen = board.fen()
+        pv = [
+            chess.Move.from_uci("e2e4"),
+            chess.Move.from_uci("e7e5"),
+        ]
+
+        self.assertEqual(pv_san(board, pv), "e4 e5")
+        self.assertEqual(board.fen(), original_fen)
 
 
 class ScoreTests(unittest.TestCase):

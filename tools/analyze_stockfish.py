@@ -135,6 +135,7 @@ def main():
                     bcp,bmate=split_score(pre["score"],color); bestmove=pre.get("pv",[None])[0]
                     bestsan=board.san(bestmove) if bestmove and bestmove in board.legal_moves else ""
                     bestplayed=move==bestmove; db=int(pre.get("depth",0))
+                    pv_before = pv_san(board, pre.get("pv", []))
                     board.push(move); post=engine.analyse(board,chess.engine.Limit(depth=a.depth))
                     acp,amate=split_score(post["score"],color); da=int(post.get("depth",0))
                     loss=bcp-acp if bcp is not None and acp is not None else None
@@ -151,7 +152,7 @@ def main():
                         "eval_after_cp":"" if acp is None else acp,"eval_before_mate":"" if bmate is None else bmate,
                         "eval_after_mate":"" if amate is None else amate,"eval_loss_cp":"" if loss is None else loss,
                         "classification":cls,"depth_before":db,"depth_after":da,
-                        "pv_before":pv_san(chess.Board(fen),pre.get("pv",[])),
+                        "pv_before":pv_before,
                         "pv_after":pv_san(board,post.get("pv",[])),"fen_before":fen,"fen_after":board.fen()
                     })
                     pre=post
