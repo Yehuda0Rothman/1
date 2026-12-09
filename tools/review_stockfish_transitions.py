@@ -5,7 +5,7 @@ import argparse, csv
 from pathlib import Path
 import chess, chess.engine
 from analyze_stockfish import (
-    comparison_cp_loss, format_eval, pv_san, review_position, split_score, write_csv,
+    comparison_cp_loss, format_eval, pv_san, review_position, write_csv,
 )
 
 MATE_CLASSES = {"possible_mate_blunder", "missed_forced_mate", "mate_swing", "mate_found_after_best_move"}
