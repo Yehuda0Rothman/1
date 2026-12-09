@@ -6,6 +6,11 @@ from collections import defaultdict
 from pathlib import Path
 import chess, chess.engine, chess.pgn
 
+INACCURACY_THRESHOLD_CP = 50
+MISTAKE_THRESHOLD_CP = 100
+BLUNDER_THRESHOLD_CP = 200
+BETTER_MOVE_THRESHOLD_CP = 50
+
 MATE_REVIEW_CLASSES = frozenset({
     "possible_mate_blunder",
     "missed_forced_mate",
@@ -24,10 +29,10 @@ def format_eval(cp, mate):
 
 def classify(loss, before_mate, after_mate, best_played):
     if loss is not None:
-        if loss >= 200: return "blunder"
-        if loss >= 100: return "mistake"
-        if loss >= 50: return "inaccuracy"
-        if loss <= -50: return "good"
+        if loss >= BLUNDER_THRESHOLD_CP: return "blunder"
+        if loss >= MISTAKE_THRESHOLD_CP: return "mistake"
+        if loss >= INACCURACY_THRESHOLD_CP: return "inaccuracy"
+        if loss <= -BETTER_MOVE_THRESHOLD_CP: return "good"
         return "best_or_close"
     if before_mate is not None:
         if before_mate > 0 and after_mate is None: return "missed_forced_mate"
