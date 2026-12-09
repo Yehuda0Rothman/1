@@ -43,7 +43,7 @@ def write_assessment_table(output, results):
         counts[assessment] = counts.get(assessment, 0) + 1
     output.write("| Assessment | Count |\n|---|---:|\n")
     for name, count in sorted(counts.items()):
-        output.write(f"| {name} | {count}\n")
+        output.write(f"| {name} | {count} |\n")
 
 
 def review_candidates(engine_path, candidates, depth, threads, hash_mb,
