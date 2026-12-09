@@ -159,7 +159,6 @@ private:
     void addPiece(int square, int pieceCode);
     void removePiece(int square);
     void movePiece(int from, int to);
-    void recomputeHash();
     void toggleEnPassantHash();
     [[nodiscard]] bool hasLegalEnPassantCapture();
     friend int staticExchangeEvaluation(const Position& position, const Move& move);
