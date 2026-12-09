@@ -253,7 +253,6 @@ private:
     void checkStop();
     [[nodiscard]] bool getDrawOrMateScore(Position& position, bool inCheck, int ply, int& score) const;
     [[nodiscard]] std::uint64_t transpositionKey(const Position& position) const;
-    [[nodiscard]] int scoreFromTT(int score, int ply) const;
     [[nodiscard]] int scoreToTT(int score, int ply) const;
     [[nodiscard]] int quiescence(Position& position, int alpha, int beta, int ply, int qPly);
     [[nodiscard]] int negamax(Position& position, int depth, int alpha, int beta, int ply, bool allowNull,
