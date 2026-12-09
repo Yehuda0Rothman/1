@@ -81,6 +81,7 @@ int main() {
     expectSee("rook loses to rook recapture", "k3r3/8/8/8/4p3/8/8/4R1K1 w - - 0 1", "e1e4", -400);
     expectSee("pawn wins queen despite pawn recapture", "7k/8/8/3p4/4q3/3P4/8/6K1 w - - 0 1", "d3e4", 850);
     expectSee("en passant opens rook recapture", "3r3k/8/8/3pP3/8/8/8/7K w - d6 0 1", "e5d6", 0);
+    expectSee("Black en passant captures the pawn behind the target", "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1", "e4d3", 100);
     expectSee("capture promotion", "7r/6P1/6k1/8/8/8/8/7K w - - 0 1", "g7h8q", 1350);
 
     Position stalemate("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
