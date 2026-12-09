@@ -322,18 +322,6 @@ void Position::movePiece(int from, int to) {
     addPiece(to, code);
 }
 
-void Position::recomputeHash() {
-    hash_ = Z.castle[castling_];
-    pawnHash_ = 0;
-    if (side_ == BLACK) hash_ ^= Z.side;
-    for (int square = 0; square < BOARD_SQUARE_COUNT; ++square) {
-        const int code = board_[square];
-        if (!code) continue;
-        togglePieceHash(square, code);
-    }
-    toggleEnPassantHash();
-}
-
 bool Position::hasLegalEnPassantCapture() {
     if (epSquare_ == NO_SQUARE || board_[epSquare_] != 0) return false;
 
@@ -460,7 +448,11 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     fullmove_ = parsedFullmove;
     if (std::popcount(pieces_[WHITE][KING]) != 1 || std::popcount(pieces_[BLACK][KING]) != 1)
         return fail("FEN must contain exactly one king per side");
-    recomputeHash();
+    // addPiece() has already built the piece and pawn hashes. Add only state keys
+    // that are known after all six FEN fields have been parsed.
+    hash_ ^= Z.castle[castling_];
+    if (side_ == BLACK) hash_ ^= Z.side;
+    toggleEnPassantHash();
     history_.push_back(hash_);
     stateToken_ = nextUndoToken(0, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
     return true;
