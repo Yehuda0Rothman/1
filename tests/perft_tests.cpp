@@ -550,6 +550,42 @@ int main() {
         std::cerr << "FAIL valid en-passant target without adjacent capturer was rejected\n";
         return 1;
     }
+
+    // Reload a position with a capturable en-passant right and compare both hashes
+    // against the same position built incrementally by a legal double-pawn move.
+    Position enPassantStart("4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1");
+    bool doublePushParsed = false;
+    const Move doublePush = Position::parseUciMove("d7d5", enPassantStart, &doublePushParsed);
+    if (!doublePushParsed) {
+        std::cerr << "FAIL en-passant hash test could not parse d7d5\n";
+        return 1;
+    }
+    const auto doublePushUndo = enPassantStart.makeMove(doublePush);
+    Position reloadedEnPassant(enPassantStart.fen());
+    if (reloadedEnPassant.hash() != enPassantStart.hash()
+        || reloadedEnPassant.pawnHash() != enPassantStart.pawnHash()) {
+        std::cerr << "FAIL FEN reload changed hashes for a legal en-passant right\n";
+        return 1;
+    }
+    enPassantStart.unmakeMove(doublePush, doublePushUndo);
+
+    Position castlingStart("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+    bool rookMoveParsed = false;
+    const Move rookMove = Position::parseUciMove("a1a2", castlingStart, &rookMoveParsed);
+    if (!rookMoveParsed) {
+        std::cerr << "FAIL castling-right hash test could not parse a1a2\n";
+        return 1;
+    }
+    const auto rookMoveUndo = castlingStart.makeMove(rookMove);
+    Position reloadedCastling(castlingStart.fen());
+    if (reloadedCastling.hash() != castlingStart.hash()
+        || reloadedCastling.pawnHash() != castlingStart.pawnHash()) {
+        std::cerr << "FAIL FEN reload changed hashes after castling rights changed\n";
+        return 1;
+    }
+    castlingStart.unmakeMove(rookMove, rookMoveUndo);
+    std::cout << "PASS FEN reload preserves piece, pawn, side, castling and en-passant hashes\n";
+
     std::cout << "PASS en-passant FEN validates double-pawn state\n";
     std::cout << "PASS en-passant hashing respects actual legal captures\n";
     return 0;
