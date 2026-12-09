@@ -239,6 +239,18 @@ private:
     Position::Undo undo_;
 };
 
+bool findGeneratedMove(const Position& position, const Move& requested, Move& canonical) {
+    if (requested.from >= BOARD_SQUARE_COUNT || requested.to >= BOARD_SQUARE_COUNT) return false;
+    const auto candidates = position.pseudoMoves(false);
+    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
+        return candidate.from == requested.from && candidate.to == requested.to
+            && candidate.promotion == requested.promotion;
+    });
+    if (found == candidates.end()) return false;
+    canonical = *found;
+    return true;
+}
+
 bool hasLegalMove(Position& position) {
     const int movingSide = position.sideToMove();
     // These moves already come from pseudoMoves(), so avoid regenerating the list
@@ -588,15 +600,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
 }
 
 bool Position::findPseudoLegalMove(const Move& move, Move& canonical) const {
-    if (move.from >= BOARD_SQUARE_COUNT || move.to >= BOARD_SQUARE_COUNT) return false;
-    const auto candidates = pseudoMoves(false);
-    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
-        return candidate.from == move.from && candidate.to == move.to
-            && candidate.promotion == move.promotion;
-    });
-    if (found == candidates.end()) return false;
-    canonical = *found;
-    return true;
+    return findGeneratedMove(*this, move, canonical);
 }
 
 Position::Undo Position::makeMove(const Move& move) {
@@ -805,13 +809,12 @@ Move Position::parseUciMove(const std::string& text, const Position& position, b
     if (from == NO_SQUARE || to == NO_SQUARE) return {};
     const int promo = text.size() == 5 ? promotionType(text[4]) : 0;
     if (text.size() == 5 && promo == 0) return {};
-    for (const Move& move : position.pseudoMoves(false)) {
-        if (move.from == from && move.to == to && move.promotion == promo) {
-            if (ok) *ok = true;
-            return move;
-        }
-    }
-    return {};
+    const Move requested{static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to),
+                         static_cast<std::uint8_t>(promo), 0};
+    Move canonical;
+    if (!findGeneratedMove(position, requested, canonical)) return {};
+    if (ok) *ok = true;
+    return canonical;
 }
 
 int staticExchangeEvaluation(const Position& position, const Move& move) {
