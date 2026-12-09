@@ -36,6 +36,22 @@ def read_csv(path):
     with path.open(newline="", encoding="utf-8") as f: return list(csv.DictReader(f))
 
 
+def add_review_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--input-dir", type=Path, required=True)
+    parser.add_argument("--engine", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--depth", type=int, default=20)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--hash", type=int, default=512)
+
+
+def load_review_inputs(input_dir: Path) -> tuple[list[dict[str, str]], set[tuple[int, int]]]:
+    moves = read_csv(input_dir / "moves.csv")
+    prior = read_csv(input_dir / "critical-move-review.csv")
+    seen = {(int(row["game"]), int(row["ply"])) for row in prior}
+    return moves, seen
+
+
 def write_assessment_table(output, results):
     counts = {}
     for row in results:
@@ -101,16 +117,9 @@ def review_candidates(engine_path, candidates, depth, threads, hash_mb,
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--input-dir",type=Path,required=True)
-    p.add_argument("--engine",type=Path,required=True)
-    p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--depth",type=int,default=20)
-    p.add_argument("--threads",type=int,default=2)
-    p.add_argument("--hash",type=int,default=512)
+    add_review_arguments(p)
     a=p.parse_args()
-    moves=read_csv(a.input_dir/"moves.csv")
-    prior=read_csv(a.input_dir/"critical-move-review.csv")
-    seen={(int(r["game"]),int(r["ply"])) for r in prior}
+    moves, seen = load_review_inputs(a.input_dir)
     candidates=[r for r in moves if r["classification"] in MATE_CLASSES and (int(r["game"]),int(r["ply"])) not in seen]
     a.output.mkdir(parents=True,exist_ok=True)
     engine_name, results = review_candidates(
