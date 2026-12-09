@@ -662,13 +662,11 @@ Position::Undo Position::makeMoveUnchecked(const Move& move, bool trackUndoToken
     hash_ ^= Z.castle[castling_];
     toggleEnPassantHash();
     history_.push_back(hash_);
-    undo.newHash = hash_;
+    // Search guards are strictly LIFO and do not need the public Undo verification tokens.
     if (trackUndoToken) {
+        undo.newHash = hash_;
         undo.newStateToken = nextUndoToken(undo.oldStateToken, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
         stateToken_ = undo.newStateToken;
-    } else {
-        // Search guards are strictly LIFO and never expose their Undo token.
-        undo.newStateToken = undo.oldStateToken;
     }
     return undo;
 }
