@@ -2,7 +2,6 @@
 """Depth-20 review of the largest ordinary centipawn losses from the V32 match."""
 from __future__ import annotations
 import argparse
-from pathlib import Path
 from review_stockfish_transitions import (
     add_review_arguments, load_review_inputs, review_candidates,
     write_assessment_table, write_csv,
