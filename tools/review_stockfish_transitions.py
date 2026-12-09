@@ -4,16 +4,12 @@ from __future__ import annotations
 import argparse, csv
 from pathlib import Path
 import chess, chess.engine
-from analyze_stockfish import format_eval, pv_san, split_score, write_csv
+from analyze_stockfish import (
+    format_eval, pv_san, review_position, write_csv,
+)
 
 MATE_CLASSES = {"possible_mate_blunder", "missed_forced_mate", "mate_swing", "mate_found_after_best_move"}
 
-def comparison_cp_loss(best_cp, played_cp, same_move):
-    if same_move:
-        return 0
-    if best_cp is None or played_cp is None:
-        return None
-    return best_cp - played_cp
 
 def assess(best_cp, best_mate, played_cp, played_mate, same_move, cp_loss):
     if same_move: return "same_as_stockfish_best"
@@ -50,15 +46,14 @@ def review_candidates(engine_path, candidates, depth, threads, hash_mb,
         for index, row in enumerate(candidates, 1):
             board = chess.Board(row["fen_before"])
             played = chess.Move.from_uci(row["uci"])
-            limit = chess.engine.Limit(depth=depth)
-            best = engine.analyse(board, limit)
-            actual = engine.analyse(board, limit, root_moves=[played])
-
-            best_cp, best_mate = split_score(best["score"], board.turn)
-            actual_cp, actual_mate = split_score(actual["score"], board.turn)
-            best_move = best.get("pv", [None])[0]
-            same_move = best_move == played
-            cp_loss = comparison_cp_loss(best_cp, actual_cp, same_move)
+            review = review_position(engine, board, played, depth)
+            best = review["best"]
+            actual = review["played"]
+            best_cp, best_mate = review["best_cp"], review["best_mate"]
+            actual_cp, actual_mate = review["played_cp"], review["played_mate"]
+            best_move = review["best_move"]
+            same_move = review["same_move"]
+            cp_loss = review["cp_loss"]
 
             results.append({
                 "game": row["game"],
