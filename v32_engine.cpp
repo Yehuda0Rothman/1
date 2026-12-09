@@ -109,7 +109,6 @@ std::uint64_t nextUndoToken(std::uint64_t previous, std::uint64_t hash,
 }
 
 std::string squareName(int square) {
-    if (square < 0 || square >= BOARD_SQUARE_COUNT) return "-";
     std::string result(2, ' ');
     result[0] = static_cast<char>('a' + fileOf(square));
     result[1] = static_cast<char>('1' + rankOf(square));
