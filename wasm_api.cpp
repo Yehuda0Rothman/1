@@ -35,7 +35,7 @@ V32_KEEPALIVE const char* v32_search(int depth, int moveTimeMs) {
 }
 
 V32_KEEPALIVE double v32_perft(int depth) {
-    return static_cast<double>(engine.perft(position, std::clamp(depth, 0, 12)));
+    return static_cast<double>(engine.perft(position, std::clamp(depth, 0, v32::MAX_PERFT_DEPTH)));
 }
 
 V32_KEEPALIVE void v32_clear_hash() { engine.clearHash(); }
