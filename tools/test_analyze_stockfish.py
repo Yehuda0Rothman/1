@@ -10,8 +10,8 @@ import chess
 import chess.engine
 
 from analyze_stockfish import (
-    comparison_cp_loss, classify, deep_review, format_eval, pv_san,
-    split_score, summarize_player_rows,
+    MATE_REVIEW_CLASSES, comparison_cp_loss, classify, deep_review,
+    format_eval, pv_san, split_score, summarize_player_rows,
 )
 from review_stockfish_transitions import (
     load_review_inputs, review_candidates, select_unreviewed_cp_losses,
@@ -180,6 +180,18 @@ class PlayerSummaryTests(unittest.TestCase):
                 "possible_mate_blunders": 1,
             },
         )
+
+
+class MateReviewClassificationTests(unittest.TestCase):
+    def test_all_deep_review_mate_classes_are_shared_with_transition_review(self):
+        classified = {
+            classify(None, None, -5, False),
+            classify(None, None, -5, True),
+            classify(None, 6, None, False),
+            classify(None, 6, -2, False),
+        }
+
+        self.assertEqual(classified, MATE_REVIEW_CLASSES)
 
 
 class PrincipalVariationTests(unittest.TestCase):
