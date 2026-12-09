@@ -1117,12 +1117,11 @@ int Engine::evaluate(const Position& position) const {
 }
 
 void Engine::updateHistoryValue(std::int16_t& value, int bonus) {
-    // עדכון Gravity: ההשפעה של הצלחה/כישלון נחלשת כשהערך כבר קיצוני.
+    // Callers bound bonuses to [-2048, 4096]; the gravity formula keeps values within this limit.
     constexpr int limit = 16000;
-    bonus = std::clamp(bonus, -4096, 4096);
     const int current = value;
     const int next = current + bonus - current * std::abs(bonus) / limit;
-    value = static_cast<std::int16_t>(std::clamp(next, -limit, limit));
+    value = static_cast<std::int16_t>(next);
 }
 
 int Engine::continuationContext(bool previousInCheck, bool previousCapture) {
