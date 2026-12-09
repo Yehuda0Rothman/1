@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from review_stockfish_transitions import (
     add_review_arguments, load_review_inputs, review_candidates,
-    write_assessment_table, write_csv,
+    select_unreviewed_cp_losses, write_assessment_table, write_csv,
 )
 
 def main():
@@ -13,12 +13,7 @@ def main():
     p.add_argument("--threshold-cp", type=int, default=500)
     a=p.parse_args()
     moves, seen = load_review_inputs(a.input_dir)
-    candidates=[
-        r for r in moves
-        if r["eval_loss_cp"]!="" and int(r["eval_loss_cp"])>=a.threshold_cp
-        and (int(r["game"]),int(r["ply"])) not in seen
-    ]
-    candidates.sort(key=lambda r:int(r["eval_loss_cp"]),reverse=True)
+    candidates = select_unreviewed_cp_losses(moves, seen, a.threshold_cp)
     a.output.mkdir(parents=True,exist_ok=True)
     engine_name, results = review_candidates(
         a.engine, candidates, a.depth, a.threads, a.hash,
