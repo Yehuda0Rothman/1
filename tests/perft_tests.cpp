@@ -167,6 +167,22 @@ int main() {
         }
     }
     std::cout << "PASS UCI promotion suffix validation and safe formatting\n";
+
+    Position parsedDoublePawn;
+    bool doublePawnParsed = false;
+    const Move doublePawnMove = Position::parseUciMove("e2e4", parsedDoublePawn, &doublePawnParsed);
+    if (!doublePawnParsed) {
+        std::cerr << "FAIL UCI parser did not return the generated double-pawn move\n";
+        return 1;
+    }
+    const auto doublePawnUndo = parsedDoublePawn.makeMove(doublePawnMove);
+    if (parsedDoublePawn.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {
+        std::cerr << "FAIL UCI parser did not preserve the generated double-pawn flag\n";
+        return 1;
+    }
+    parsedDoublePawn.unmakeMove(doublePawnMove, doublePawnUndo);
+    std::cout << "PASS UCI parser returns canonical move flags\n";
+
     const auto tacticalPromotions = promotion.pseudoMoves(true);
     int quietPromotionCount = 0;
     for (const Move& candidate : tacticalPromotions)
