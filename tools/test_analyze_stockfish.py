@@ -14,8 +14,8 @@ from analyze_stockfish import (
     format_eval, pv_san, split_score, summarize_player_rows,
 )
 from review_stockfish_transitions import (
-    load_review_inputs, review_candidates, select_unreviewed_cp_losses,
-    write_assessment_table,
+    assess, load_review_inputs, review_candidates,
+    select_unreviewed_cp_losses, write_assessment_table,
 )
 
 class ReviewCliSmokeTests(unittest.TestCase):
@@ -205,6 +205,15 @@ class PrincipalVariationTests(unittest.TestCase):
 
         self.assertEqual(pv_san(board, pv), "e4 e5")
         self.assertEqual(board.fen(), original_fen)
+
+
+class ReviewAssessmentThresholdTests(unittest.TestCase):
+    def test_deep_review_uses_the_same_centipawn_boundaries(self):
+        self.assertEqual(assess(None, None, None, None, False, 49), "small_or_no_cp_loss")
+        self.assertEqual(assess(None, None, None, None, False, 50), "confirmed_inaccuracy")
+        self.assertEqual(assess(None, None, None, None, False, 100), "confirmed_mistake")
+        self.assertEqual(assess(None, None, None, None, False, 200), "confirmed_blunder")
+        self.assertEqual(assess(None, None, None, None, False, -50), "played_move_scores_better")
 
 
 class ScoreTests(unittest.TestCase):
