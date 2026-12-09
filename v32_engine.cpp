@@ -253,14 +253,16 @@ bool findGeneratedMove(const Position& position, const Move& requested, Move& ca
     return true;
 }
 
+bool isGeneratedMoveLegal(Position& position, const Move& move, int movingSide) {
+    MoveGuard guard(position, move);
+    return !position.inCheck(movingSide);
+}
+
 bool hasLegalMove(Position& position) {
     const int movingSide = position.sideToMove();
-    // These moves already come from pseudoMoves(), so avoid regenerating the list
-    // inside the public input validator during search.
-    for (const Move& move : position.pseudoMoves(false)) {
-        MoveGuard guard(position, move);
-        if (!position.inCheck(movingSide)) return true;
-    }
+    // Candidates come from pseudoMoves(), so apply them directly without public input validation.
+    for (const Move& move : position.pseudoMoves(false))
+        if (isGeneratedMoveLegal(position, move, movingSide)) return true;
     return false;
 }
 
@@ -742,10 +744,7 @@ std::vector<Move> Position::legalMoves() {
     auto moves = pseudoMoves(false);
     const int movingSide = side_;
     moves.erase(std::remove_if(moves.begin(), moves.end(), [this, movingSide](const Move& move) {
-        // The candidate is already generated internally; do not call the
-        // public input validator, which intentionally checks external moves.
-        MoveGuard guard(*this, move);
-        return inCheck(movingSide);
+        return !isGeneratedMoveLegal(*this, move, movingSide);
     }), moves.end());
     return moves;
 }
@@ -756,8 +755,7 @@ bool Position::isLegalMove(const Move& move) {
     if (!findGeneratedMove(*this, move, canonical)) return false;
 
     const int movingSide = side_;
-    MoveGuard guard(*this, canonical);
-    return !inCheck(movingSide);
+    return isGeneratedMoveLegal(*this, canonical, movingSide);
 }
 
 int Position::repetitionCount() const {
