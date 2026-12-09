@@ -26,6 +26,7 @@ constexpr int PIECE_CODE_COUNT = 2 * PIECE_TYPE_COUNT;
 constexpr int BOARD_SQUARE_COUNT = 64;
 constexpr int NO_SQUARE = -1;
 constexpr int MAX_PLY = 128;
+constexpr int MAX_SEARCH_DEPTH = 64;
 constexpr int MAX_PERFT_DEPTH = 12;
 constexpr int MATE_SCORE = 30000;
 constexpr int INF_SCORE = 32000;
@@ -42,7 +43,7 @@ struct Move {
 };
 
 struct SearchLimits {
-    int depth = 64;
+    int depth = MAX_SEARCH_DEPTH;
     int moveTimeMs = 0;
     std::uint64_t nodeLimit = 0;
 };
