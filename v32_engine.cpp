@@ -70,6 +70,7 @@ inline int rankOf(int square) { return square >> 3; }
 inline int pieceCode(int side, int type) { return side * PIECE_TYPE_COUNT + type + 1; }
 constexpr int enPassantTargetRank(int side) { return side == WHITE ? 5 : 2; }
 constexpr int enPassantPawnOffset(int side) { return side == WHITE ? -8 : 8; }
+constexpr int promotionRankForSide(int side) { return side == WHITE ? 7 : 0; }
 inline int codeSide(int code) { return (code - 1) / PIECE_TYPE_COUNT; }
 inline int codeType(int code) { return (code - 1) % PIECE_TYPE_COUNT; }
 inline bool isValidPieceCode(int code) { return code >= 1 && code <= PIECE_CODE_COUNT; }
@@ -531,7 +532,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
     while (pawns) {
         const int from = popLsb(pawns);
         const int step = side_ == WHITE ? 8 : -8;
-        const int promotionRank = side_ == WHITE ? 7 : 0;
+        const int promotionRank = promotionRankForSide(side_);
         const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
         if (to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
@@ -816,7 +817,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
 
     const int movingType = codeType(movingCode);
     const bool promotion = move.promotion != 0;
-    const int promotionRank = sideToMove == WHITE ? 7 : 0;
+    const int promotionRank = promotionRankForSide(sideToMove);
     if (promotion && (movingType != PAWN || rankOf(move.to) != promotionRank)) return 0;
 
     int captureSquare = move.to;
@@ -885,7 +886,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
         if (attackerSquare == NO_SQUARE) break;
 
         // A pawn reaching the last rank becomes a queen in the exchange sequence.
-        const bool promotes = attackerType == PAWN && rankOf(move.to) == (side == WHITE ? 7 : 0);
+        const bool promotes = attackerType == PAWN && rankOf(move.to) == promotionRankForSide(side);
         const int placedType = promotes ? QUEEN : attackerType;
         const int extraPromotionGain = promotes ? VALUE[QUEEN] - VALUE[PAWN] : 0;
         ++depth;
