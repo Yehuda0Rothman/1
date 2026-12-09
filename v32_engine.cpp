@@ -308,7 +308,6 @@ void Position::addPiece(int square, int code) {
 
 void Position::removePiece(int square) {
     const int code = board_[square];
-    if (!code) return;
     const int side = codeSide(code), type = codeType(code);
     pieces_[side][type] &= ~bit(square);
     occupancy_[side] &= ~bit(square);
