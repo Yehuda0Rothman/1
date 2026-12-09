@@ -11,7 +11,7 @@
 #endif
 
 namespace {
-v32::Engine engine(64);
+v32::Engine engine(v32::DEFAULT_INTERFACE_HASH_MB);
 v32::Position position;
 std::string lastBestMove = "0000";
 }
