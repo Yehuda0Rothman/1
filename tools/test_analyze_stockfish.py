@@ -11,7 +11,8 @@ import chess.engine
 
 from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, split_score
 from review_stockfish_transitions import (
-    load_review_inputs, review_candidates, write_assessment_table,
+    load_review_inputs, review_candidates, select_unreviewed_cp_losses,
+    write_assessment_table,
 )
 
 class ReviewCliSmokeTests(unittest.TestCase):
@@ -51,6 +52,24 @@ class ReviewInputLoadingTests(unittest.TestCase):
 
         self.assertEqual([row["uci"] for row in moves], ["e2e4", "d2d4", "g1f3"])
         self.assertEqual(seen, {(1, 7), (2, 3)})
+
+
+class UnreviewedLossSelectionTests(unittest.TestCase):
+    def test_filters_reviewed_and_below_threshold_losses_then_sorts(self):
+        moves = [
+            {"game": "1", "ply": "3", "eval_loss_cp": "600"},
+            {"game": "2", "ply": "5", "eval_loss_cp": "200"},
+            {"game": "3", "ply": "7", "eval_loss_cp": "500"},
+            {"game": "4", "ply": "1", "eval_loss_cp": "199"},
+            {"game": "5", "ply": "2", "eval_loss_cp": ""},
+        ]
+
+        candidates = select_unreviewed_cp_losses(moves, {(1, 3)}, 200)
+
+        self.assertEqual(
+            [(row["game"], row["ply"]) for row in candidates],
+            [("3", "7"), ("2", "5")],
+        )
 
 
 class ReviewCandidateTests(unittest.TestCase):
