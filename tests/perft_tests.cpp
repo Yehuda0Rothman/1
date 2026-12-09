@@ -302,6 +302,36 @@ int main() {
     };
     Position::Undo invalidNullUndo;
     expectRejectedNullUndo(invalidNullUndo, "default undo token");
+
+    // Normal moves can occur inside a hypothetical null-move search branch,
+    // but their Undo tokens must never be accepted by unmakeNullMove().
+    Position nestedNullUndo;
+    Position::Undo nestedNullToken;
+    nestedNullUndo.makeNullMove(nestedNullToken);
+    bool nestedMoveParsed = false;
+    const Move nestedBlackMove = Position::parseUciMove("e7e5", nestedNullUndo, &nestedMoveParsed);
+    if (!nestedMoveParsed) {
+        std::cerr << "FAIL nested null-move Undo test could not parse e7e5" << std::endl;
+        return 1;
+    }
+    const Position::Undo nestedMoveToken = nestedNullUndo.makeMove(nestedBlackMove);
+    const std::string nestedBeforeFen = nestedNullUndo.fen();
+    const std::uint64_t nestedBeforeHash = nestedNullUndo.hash();
+    bool wrongNullUndoRejected = false;
+    try {
+        nestedNullUndo.unmakeNullMove(nestedMoveToken);
+    } catch (const std::invalid_argument&) {
+        wrongNullUndoRejected = true;
+    }
+    if (!wrongNullUndoRejected || nestedNullUndo.fen() != nestedBeforeFen
+        || nestedNullUndo.hash() != nestedBeforeHash) {
+        std::cerr << "FAIL normal move Undo was accepted by unmakeNullMove" << std::endl;
+        return 1;
+    }
+    nestedNullUndo.unmakeMove(nestedBlackMove, nestedMoveToken);
+    nestedNullUndo.unmakeNullMove(nestedNullToken);
+    std::cout << "PASS normal and null-move Undo tokens cannot be interchanged" << std::endl;
+
     // The repetition hash omits an uncapturable en-passant right. A null-move
     // undo from the otherwise identical no-EP position must not be reusable here.
     Position noEpNull("4k3/8/8/4p3/8/8/8/4K1N1 w - - 0 1");
