@@ -824,12 +824,12 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     int victimCode = position.pieceAt(move.to);
     if (move.flags & FLAG_EN_PASSANT) {
         const int enPassantRank = sideToMove == WHITE ? 5 : 2;
-        if ((move.flags & FLAG_CAPTURE) == 0 || promotion
+        if ((move.flags & FLAG_CAPTURE) == 0
             || position.epSquare_ != move.to || victimCode != 0
             || movingType != PAWN || rankOf(move.to) != enPassantRank
             || !(pawnAttacks(move.from, sideToMove) & bit(move.to))) return 0;
+        // The validated en-passant rank and destination keep the captured square on the board.
         captureSquare = move.to + (sideToMove == WHITE ? -8 : 8);
-        if (captureSquare < 0 || captureSquare >= BOARD_SQUARE_COUNT) return 0;
         victimCode = position.pieceAt(captureSquare);
         if (!isValidPieceCode(victimCode) || codeSide(victimCode) != (sideToMove ^ 1)
             || codeType(victimCode) != PAWN) return 0;
