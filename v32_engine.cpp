@@ -689,7 +689,7 @@ void Position::unmakeMove(const Move& move, const Undo& undo) {
 
 void Position::unmakeMoveUnchecked(const Undo& undo) {
     const Move& move = undo.appliedMove;
-    if (!history_.empty()) history_.pop_back();
+    history_.pop_back();
     side_ ^= 1;
     const int from = move.from, to = move.to;
     removePiece(to);
