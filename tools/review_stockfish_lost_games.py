@@ -2,7 +2,6 @@
 """Depth-20 review of V32 pawn-structure moves in games it ultimately lost."""
 from __future__ import annotations
 import argparse
-from pathlib import Path
 import chess.pgn
 from review_stockfish_transitions import (
     add_review_arguments, load_review_inputs, review_candidates,
