@@ -86,8 +86,8 @@ class AssessmentTableTests(unittest.TestCase):
             output.getvalue(),
             "| Assessment | Count |\n"
             "|---|---:|\n"
-            "| confirmed_blunder | 2\n"
-            "| small_or_no_cp_loss | 1\n",
+            "| confirmed_blunder | 2 |\n"
+            "| small_or_no_cp_loss | 1 |\n",
         )
 
 
