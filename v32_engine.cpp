@@ -1160,11 +1160,11 @@ void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation
     value = static_cast<std::int16_t>(std::clamp(updated, -1024, 1024));
 }
 
+// These private helpers receive generated search moves; external move validation stays at Position's public API.
 void Engine::updateQuietHistory(const Position& position, const Move& move,
                                 const SearchHistoryContext& previous, int ply, int bonus) {
     const int side = position.side_;
     const int movingPiece = position.board_[move.from];
-    if (!isValidPieceCode(movingPiece)) return;
     updateHistoryValue(history_[side][move.from][move.to], bonus);
     updateHistoryValue(pieceHistory_[movingPiece - 1][move.to], bonus);
 
@@ -1196,15 +1196,12 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
 void Engine::updateCaptureHistory(const Position& position, const Move& move, int bonus) {
     const int movingPiece = position.board_[move.from];
     const int victimPiece = capturedPieceCode(position.side_, position.board_[move.to], move);
-    if (!isValidPieceCode(movingPiece) || !isValidPieceCode(victimPiece)) return;
     const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
     updateHistoryValue(captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimPiece)], bonus);
 }
 
 int Engine::quietHistoryScore(int side, const Move& move, int movingPiece,
                                  const SearchHistoryContext& previous) const {
-    if (!isValidPieceCode(movingPiece)) return 0;
-
     int score = history_[side][move.from][move.to] + pieceHistory_[movingPiece - 1][move.to];
     for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
@@ -1233,8 +1230,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (victimCode) {
         const int see = staticExchangeEvaluation(position, move);
         const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
-        const int captureHistory = isValidPieceCode(movingPiece)
-            ? captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)] : 0;
+        const int captureHistory = captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)];
         // The learned move prior cannot promote a losing capture above quiet moves.
         return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
                         : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory;
@@ -1247,8 +1243,6 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (!last.move.isNull() && isValidPieceCode(last.pieceCode)
         && counterMoves_[last.pieceCode - 1][last.move.to] == move)
         return 750'000;
-    if (!isValidPieceCode(movingPiece)) return 0;
-
     int score = quietHistoryScore(position.side_, move, movingPiece, previous);
     const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & PAWN_HISTORY_MASK];
     if (pawnBucket.key == position.pawnHash_)
