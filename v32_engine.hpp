@@ -134,7 +134,7 @@ public:
 private:
     friend class MoveGuard;
     [[nodiscard]] bool findPseudoLegalMove(const Move& move, Move& canonical) const;
-    Undo makeMoveUnchecked(const Move& move);
+    Undo makeMoveUnchecked(const Move& move, bool trackUndoToken);
     void unmakeMoveUnchecked(const Move& move, const Undo& undo);
 
     std::array<int, BOARD_SQUARE_COUNT> board_{}; // 0 = empty; otherwise side * PIECE_TYPE_COUNT + type + 1

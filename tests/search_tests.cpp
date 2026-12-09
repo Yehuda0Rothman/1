@@ -229,6 +229,31 @@ int main() {
     std::cout << "PASS public makeMove validates moves and preserves the internal fast path" << std::endl;
     std::cout << "PASS public unmakeMove rejects mismatched and stale undo tokens" << std::endl;
 
+    // Internal legal-move/perft guards must not invalidate an Undo token returned
+    // by the public API when they temporarily visit descendant positions.
+    Position guardedUndoPosition;
+    bool guardedParsed = false;
+    const Move guardedMove = Position::parseUciMove("g1f3", guardedUndoPosition, &guardedParsed);
+    if (!guardedParsed) {
+        std::cerr << "FAIL guarded undo test could not parse g1f3" << std::endl;
+        return 1;
+    }
+    const Position::Undo guardedToken = guardedUndoPosition.makeMove(guardedMove);
+    const std::string guardedFen = guardedUndoPosition.fen();
+    (void)guardedUndoPosition.legalMoves();
+    Engine guardPerftEngine(2);
+    (void)guardPerftEngine.perft(guardedUndoPosition, 2);
+    if (guardedUndoPosition.fen() != guardedFen) {
+        std::cerr << "FAIL internal move guards changed the public move position" << std::endl;
+        return 1;
+    }
+    guardedUndoPosition.unmakeMove(guardedMove, guardedToken);
+    if (guardedUndoPosition.fen() != "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1") {
+        std::cerr << "FAIL public Undo token was invalidated by internal speculative guards" << std::endl;
+        return 1;
+    }
+    std::cout << "PASS internal speculative move guards preserve public Undo tokens" << std::endl;
+
     // A repeated board hash is not enough to identify the exact makeMove call:
     // reversible moves can return to a prior position with a different history.
     Position repeatedUndo;

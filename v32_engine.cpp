@@ -212,7 +212,7 @@ struct SearchStopped {};
 class MoveGuard {
 public:
     MoveGuard(Position& position, const Move& move)
-        : position_(position), move_(move), undo_(position.makeMoveUnchecked(move_)) {}
+        : position_(position), move_(move), undo_(position.makeMoveUnchecked(move_, false)) {}
     MoveGuard(const MoveGuard&) = delete;
     MoveGuard& operator=(const MoveGuard&) = delete;
     ~MoveGuard() { position_.unmakeMoveUnchecked(move_, undo_); }
@@ -602,7 +602,7 @@ Position::Undo Position::makeMove(const Move& move) {
     if (!findPseudoLegalMove(move, canonical))
         throw std::invalid_argument("Move is not pseudo-legal in this position");
     const int movingSide = side_;
-    Undo undo = makeMoveUnchecked(canonical);
+    Undo undo = makeMoveUnchecked(canonical, true);
     if (inCheck(movingSide)) {
         unmakeMoveUnchecked(canonical, undo);
         throw std::invalid_argument("Move leaves the moving side's king in check");
@@ -610,7 +610,7 @@ Position::Undo Position::makeMove(const Move& move) {
     return undo;
 }
 
-Position::Undo Position::makeMoveUnchecked(const Move& move) {
+Position::Undo Position::makeMoveUnchecked(const Move& move, bool trackUndoToken) {
     Undo undo;
     undo.appliedMove = move;
     const int from = move.from, to = move.to;
@@ -663,8 +663,13 @@ Position::Undo Position::makeMoveUnchecked(const Move& move) {
     toggleEnPassantHash();
     history_.push_back(hash_);
     undo.newHash = hash_;
-    undo.newStateToken = nextUndoToken(undo.oldStateToken, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
-    stateToken_ = undo.newStateToken;
+    if (trackUndoToken) {
+        undo.newStateToken = nextUndoToken(undo.oldStateToken, hash_, epSquare_, halfmove_, fullmove_, nullMoveDepth_);
+        stateToken_ = undo.newStateToken;
+    } else {
+        // Search guards are strictly LIFO and never expose their Undo token.
+        undo.newStateToken = undo.oldStateToken;
+    }
     return undo;
 }
 
