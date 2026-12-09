@@ -45,6 +45,36 @@ def write_csv(path, rows):
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 
+def comparison_cp_loss(best_cp, played_cp, same_move):
+    if same_move:
+        return 0
+    if best_cp is None or played_cp is None:
+        return None
+    return best_cp - played_cp
+
+
+def review_position(engine, board, played_move, depth):
+    """Compare the unrestricted best move with the move actually played."""
+    limit = chess.engine.Limit(depth=depth)
+    best = engine.analyse(board, limit)
+    played = engine.analyse(board, limit, root_moves=[played_move])
+    best_cp, best_mate = split_score(best["score"], board.turn)
+    played_cp, played_mate = split_score(played["score"], board.turn)
+    best_move = best.get("pv", [None])[0]
+    same_move = best_move == played_move
+    return {
+        "best": best,
+        "played": played,
+        "best_move": best_move,
+        "best_cp": best_cp,
+        "best_mate": best_mate,
+        "played_cp": played_cp,
+        "played_mate": played_mate,
+        "same_move": same_move,
+        "cp_loss": comparison_cp_loss(best_cp, played_cp, same_move),
+    }
+
+
 def deep_review(engine, rows, depth, top):
     cp = [r for r in rows if r["eval_loss_cp"] != "" and int(r["eval_loss_cp"]) >= 100]
     cp.sort(key=lambda r: int(r["eval_loss_cp"]), reverse=True)
@@ -56,13 +86,13 @@ def deep_review(engine, rows, depth, top):
     out = []
     for i, r in enumerate(chosen, 1):
         b = chess.Board(r["fen_before"]); move = chess.Move.from_uci(r["uci"])
-        lim = chess.engine.Limit(depth=depth)
-        best = engine.analyse(b, lim)
-        played = engine.analyse(b, lim, root_moves=[move])
-        bc,bm = split_score(best["score"], b.turn); pc,pm = split_score(played["score"], b.turn)
-        bestmove = best.get("pv",[None])[0]
-        same_move = bestmove == move
-        review_loss = 0 if same_move else (None if bc is None or pc is None else bc-pc)
+        review = review_position(engine, b, move, depth)
+        best, played = review["best"], review["played"]
+        bc, bm = review["best_cp"], review["best_mate"]
+        pc, pm = review["played_cp"], review["played_mate"]
+        bestmove = review["best_move"]
+        same_move = review["same_move"]
+        review_loss = review["cp_loss"]
         out.append({
             "game":r["game"],"opening":r["opening"],"ply":r["ply"],"move_number":r["move_number"],
             "player":r["player"],"color":r["color"],"played_move":r["move"],
