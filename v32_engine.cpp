@@ -83,6 +83,10 @@ inline std::size_t continuationHistoryIndex(int previousPiece, int previousTo,
 inline bool onBoard(int file, int rank) { return file >= 0 && file < 8 && rank >= 0 && rank < 8; }
 inline int popLsb(Bitboard& board) { const int square = std::countr_zero(board); board &= board - 1; return square; }
 
+inline int capturedPieceCode(int sideToMove, int targetPiece, const Move& move) {
+    return (move.flags & FLAG_EN_PASSANT) ? pieceCode(sideToMove ^ 1, PAWN) : targetPiece;
+}
+
 std::uint64_t nextUndoToken(std::uint64_t previous, std::uint64_t hash,
                             int epSquare, int halfmove, int fullmove,
                             std::uint8_t nullMoveDepth) {
@@ -1208,8 +1212,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
 }
 void Engine::updateCaptureHistory(const Position& position, const Move& move, int bonus) {
     const int movingPiece = position.board_[move.from];
-    const int victimPiece = (move.flags & FLAG_EN_PASSANT)
-        ? pieceCode(position.side_ ^ 1, PAWN) : position.board_[move.to];
+    const int victimPiece = capturedPieceCode(position.side_, position.board_[move.to], move);
     if (!isValidPieceCode(movingPiece) || !isValidPieceCode(victimPiece)) return;
     const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
     updateHistoryValue(captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimPiece)], bonus);
@@ -1239,8 +1242,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (move == ttMove && !ttMove.isNull()) return 2'000'000;
 
     const int movingPiece = position.board_[move.from];
-    const int victimCode = (move.flags & FLAG_EN_PASSANT)
-        ? pieceCode(position.side_ ^ 1, PAWN) : position.board_[move.to];
+    const int victimCode = capturedPieceCode(position.side_, position.board_[move.to], move);
     if (move.promotion) {
         const int promotionScore = 1'500'000 + VALUE[move.promotion - 1] * 10;
         return promotionScore + (victimCode ? staticExchangeEvaluation(position, move) * 8 : 0);
