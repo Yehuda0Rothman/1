@@ -170,10 +170,11 @@ int main() {
             Position searchPosition = position;
             searchThread = std::thread([&engine, searchPosition = std::move(searchPosition), limits]() mutable {
                 const SearchResult result = engine.search(std::move(searchPosition), limits);
+                const std::string bestMove = result.hasMove ? Position::moveToUci(result.bestMove) : "0000";
                 std::cout << "info depth " << result.depth << " nodes " << result.nodes << " time " << result.timeMs << ' ';
                 printUciScore(result.score);
-                if (result.hasMove) std::cout << " pv " << Position::moveToUci(result.bestMove);
-                std::cout << "\nbestmove " << (result.hasMove ? Position::moveToUci(result.bestMove) : "0000") << "\n" << std::flush;
+                if (result.hasMove) std::cout << " pv " << bestMove;
+                std::cout << "\nbestmove " << bestMove << "\n" << std::flush;
             });
         } else if (command == "d") {
             std::cout << "info string fen " << position.fen() << "\n" << std::flush;
