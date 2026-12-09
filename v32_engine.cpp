@@ -1570,6 +1570,8 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
 
 std::uint64_t Engine::perft(Position& position, int depth) {
     if (depth <= 0) return 1;
+    if (depth > MAX_PERFT_DEPTH)
+        throw std::invalid_argument("Perft depth exceeds the supported maximum");
     std::uint64_t nodes = 0;
     auto moves = position.pseudoMoves(false);
     for (const Move& move : moves) {
