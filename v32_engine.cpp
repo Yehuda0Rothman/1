@@ -20,6 +20,7 @@ constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
 constexpr std::uint8_t FLAG_DOUBLE_PAWN = 8;
 constexpr int MAX_QUIESCENCE_PLY = 24;
+constexpr std::size_t MOVE_BUFFER_CAPACITY = 256;
 constexpr int FIFTY_MOVE_RULE_PLIES = 100;
 constexpr int CASTLE_WHITE_KING_SIDE = 1;
 constexpr int CASTLE_WHITE_QUEEN_SIDE = 2;
@@ -1019,7 +1020,7 @@ void Engine::storeTT(std::uint64_t key, int depth, int score, Bound bound, const
 int Engine::evaluate(const Position& position) const {
     int score = 0;
     int phase = 0;
-    constexpr int phaseValue[6]{0, 1, 1, 2, 4, 0};
+    constexpr std::array<int, PIECE_TYPE_COUNT> phaseValue{0, 1, 1, 2, 4, 0};
     // Calculate phase from both armies before scoring either king, avoiding color-order bias.
     for (int side = 0; side < 2; ++side)
         for (int type = PAWN; type <= KING; ++type)
@@ -1245,7 +1246,7 @@ void Engine::orderMoves(const Position& position, std::vector<Move>& moves, cons
                         const SearchHistoryContext& previous, int ply) {
     struct ScoredMove { int score; std::size_t order; Move move; };
     // A stack buffer avoids one heap allocation in each search node.
-    std::array<ScoredMove, 256> scored{};
+    std::array<ScoredMove, MOVE_BUFFER_CAPACITY> scored{};
     if (moves.size() > scored.size()) {
         std::stable_sort(moves.begin(), moves.end(), [&](const Move& a, const Move& b) {
             return moveScore(position, a, ttMove, previous, ply)
@@ -1374,9 +1375,9 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     Move bestMove{};
     // שומרים את המהלכים השקטים שנבדקו קודם בצומת הזה.
     // אם מהלך מאוחר גורם לחיתוך בטא, נחזק אותו ונחליש מעט את החלופות שנכשלו.
-    std::array<Move, 256> triedQuiets{};
+    std::array<Move, MOVE_BUFFER_CAPACITY> triedQuiets{};
     std::size_t triedQuietCount = 0;
-    std::array<Move, 256> triedCaptures{};
+    std::array<Move, MOVE_BUFFER_CAPACITY> triedCaptures{};
     std::size_t triedCaptureCount = 0;
     for (const Move& move : moves) {
         const bool capture = (move.flags & FLAG_CAPTURE) != 0;
