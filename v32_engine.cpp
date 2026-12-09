@@ -677,7 +677,7 @@ void Position::unmakeMove(const Move& move, const Undo& undo) {
     const Move& applied = undo.appliedMove;
     if (move.from != applied.from || move.to != applied.to
         || move.promotion != applied.promotion
-        || !isValidPieceCode(undo.movedPiece)
+        || undo.isNullMove || !isValidPieceCode(undo.movedPiece)
         || (undo.capturedPiece && (!isValidPieceCode(undo.capturedPiece)
             || undo.capturedSquare < 0 || undo.capturedSquare >= BOARD_SQUARE_COUNT))
         || hash_ != undo.newHash || stateToken_ != undo.newStateToken) {
@@ -713,6 +713,7 @@ void Position::makeNullMove(Undo& undo) {
     undo.oldHash = hash_;
     undo.oldNullMoveDepth = nullMoveDepth_;
     undo.oldStateToken = stateToken_;
+    undo.isNullMove = true;
     toggleEnPassantHash();
     epSquare_ = NO_SQUARE;
     // A null move is not a real ply: do not advance the game clocks or repetition history.
@@ -725,7 +726,7 @@ void Position::makeNullMove(Undo& undo) {
 }
 
 void Position::unmakeNullMove(const Undo& undo) {
-    if (nullMoveDepth_ == 0
+    if (!undo.isNullMove || nullMoveDepth_ == 0
         || static_cast<unsigned int>(nullMoveDepth_) != static_cast<unsigned int>(undo.oldNullMoveDepth) + 1
         || hash_ != undo.newHash || stateToken_ != undo.newStateToken) {
         throw std::invalid_argument("Undo does not match the active null move");
