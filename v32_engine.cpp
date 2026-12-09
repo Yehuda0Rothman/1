@@ -307,6 +307,7 @@ void Position::addPiece(int square, int code) {
 }
 
 void Position::removePiece(int square) {
+    // Internal callers only remove squares known to contain a piece.
     const int code = board_[square];
     const int side = codeSide(code), type = codeType(code);
     pieces_[side][type] &= ~bit(square);
