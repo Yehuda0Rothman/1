@@ -1155,9 +1155,10 @@ void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation
     const int difference = searchScore - rawEvaluation;
     const int bonus = std::clamp(difference * std::max(1, depth) / 32, -64, 64);
     std::int16_t& value = correctionHistory_[position.side_][index];
+    // The bounded bonus and gravity update preserve the correction-history range.
     const int updated = static_cast<int>(value) + bonus
                       - static_cast<int>(value) * std::abs(bonus) / 1024;
-    value = static_cast<std::int16_t>(std::clamp(updated, -1024, 1024));
+    value = static_cast<std::int16_t>(updated);
 }
 
 // These private helpers receive generated search moves; external move validation stays at Position's public API.
