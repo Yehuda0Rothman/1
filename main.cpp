@@ -125,7 +125,7 @@ int main() {
             std::string token;
             while (input >> token) tokens.push_back(token);
             if (tokens.size() >= 2 && tokens[0] == "perft") {
-                printPerft(engine, position, std::clamp(asInt(tokens[1], 1), 0, 12));
+                printPerft(engine, position, std::clamp(asInt(tokens[1], 1), 0, MAX_PERFT_DEPTH));
                 continue;
             }
             SearchLimits limits;

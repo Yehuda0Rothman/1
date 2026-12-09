@@ -41,6 +41,25 @@ void expectPerft(Engine& engine, const std::string& name, const std::string& fen
 }
 
 int main() {
+    Engine boundedPerftEngine(2);
+    Position boundedPerftPosition;
+    bool excessivePerftRejected = false;
+    try {
+        (void)boundedPerftEngine.perft(boundedPerftPosition, MAX_PERFT_DEPTH + 1);
+    } catch (const std::invalid_argument&) {
+        excessivePerftRejected = true;
+    }
+    if (!excessivePerftRejected || boundedPerftPosition.fen()
+        != "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1") {
+        std::cerr << "FAIL perft did not reject an excessive depth safely\n";
+        return 1;
+    }
+    if (boundedPerftEngine.perft(boundedPerftPosition, 0) != 1) {
+        std::cerr << "FAIL perft depth zero must count the current node\n";
+        return 1;
+    }
+    std::cout << "PASS perft enforces a bounded recursion depth\n";
+
     Position accessorChecks;
     if (accessorChecks.kingSquare(WHITE) != 4 || accessorChecks.kingSquare(BLACK) != 60
         || accessorChecks.pieceAt(4) != KING + 1

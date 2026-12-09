@@ -26,6 +26,7 @@ constexpr int PIECE_CODE_COUNT = 2 * PIECE_TYPE_COUNT;
 constexpr int BOARD_SQUARE_COUNT = 64;
 constexpr int NO_SQUARE = -1;
 constexpr int MAX_PLY = 128;
+constexpr int MAX_PERFT_DEPTH = 12;
 constexpr int MATE_SCORE = 30000;
 constexpr int INF_SCORE = 32000;
 constexpr int MATE_SCORE_THRESHOLD = MATE_SCORE - MAX_PLY;
