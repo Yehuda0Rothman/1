@@ -205,15 +205,16 @@ def play(args) -> dict:
                         termination = outcome.termination.name
                         break
                     a_turn = (board.turn == chess.WHITE) == a_white
+                    loss_result = ("0-1" if a_white else "1-0") if a_turn else ("1-0" if a_white else "0-1")
                     current = engine_a if a_turn else engine_b
                     try:
                         move = current.best_move(board, args.movetime_ms, nodes_per_move)
                     except Exception as exc:
-                        result = ("0-1" if a_white else "1-0") if a_turn else ("1-0" if a_white else "0-1")
+                        result = loss_result
                         termination = f"engine_error:{type(exc).__name__}:{exc}"
                         break
                     if move is None or move not in board.legal_moves:
-                        result = ("0-1" if a_white else "1-0") if a_turn else ("1-0" if a_white else "0-1")
+                        result = loss_result
                         termination = "illegal_or_missing_move"
                         break
                     board.push(move)
