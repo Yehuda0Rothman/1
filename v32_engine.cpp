@@ -725,7 +725,7 @@ void Position::makeNullMove(Undo& undo) {
 }
 
 void Position::unmakeNullMove(const Undo& undo) {
-    if (!undo.isNullMove || nullMoveDepth_ == 0
+    if (!undo.isNullMove
         || static_cast<unsigned int>(nullMoveDepth_) != static_cast<unsigned int>(undo.oldNullMoveDepth) + 1
         || hash_ != undo.newHash || stateToken_ != undo.newStateToken) {
         throw std::invalid_argument("Undo does not match the active null move");
