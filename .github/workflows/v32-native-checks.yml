@@ -20,9 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Set up python-chess
+        uses: ./.github/actions/setup-python-chess
+
       - name: Check match runner
         run: |
-          python3 -m pip install --disable-pip-version-check "python-chess==1.999"
           python tools/run_match.py --help > /dev/null
           python -m unittest discover -s tools -p 'test_*.py'
 

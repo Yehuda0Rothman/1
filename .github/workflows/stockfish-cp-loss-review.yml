@@ -7,6 +7,7 @@ on:
       - "tools/review_stockfish_cp_losses.py"
       - ".github/workflows/stockfish-cp-loss-review.yml"
       - ".github/actions/setup-stockfish19/action.yml"
+      - ".github/actions/setup-python-chess/action.yml"
   workflow_dispatch:
 
 permissions:
@@ -19,8 +20,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - name: Install python-chess
-        run: python3 -m pip install --disable-pip-version-check "python-chess==1.999"
+      - name: Set up python-chess
+        uses: ./.github/actions/setup-python-chess
       - name: Validate analysis scripts and tests
         run: |
           python3 -m py_compile tools/analyze_stockfish.py tools/review_stockfish_transitions.py tools/review_stockfish_cp_losses.py
