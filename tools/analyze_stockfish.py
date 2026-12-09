@@ -6,6 +6,14 @@ from collections import defaultdict
 from pathlib import Path
 import chess, chess.engine, chess.pgn
 
+MATE_REVIEW_CLASSES = frozenset({
+    "possible_mate_blunder",
+    "missed_forced_mate",
+    "mate_swing",
+    "mate_found_after_best_move",
+})
+
+
 def split_score(pov_score, color):
     score = pov_score.pov(color)
     mate = score.mate()
@@ -95,7 +103,7 @@ def summarize_player_rows(rows):
 def deep_review(engine, rows, depth, top):
     cp = [r for r in rows if r["eval_loss_cp"] != "" and int(r["eval_loss_cp"]) >= 100]
     cp.sort(key=lambda r: int(r["eval_loss_cp"]), reverse=True)
-    mates = [r for r in rows if r["classification"] in {"possible_mate_blunder","missed_forced_mate","mate_swing","mate_found_after_best_move"}]
+    mates = [r for r in rows if r["classification"] in MATE_REVIEW_CLASSES]
     chosen = cp[:top]; seen = {(r["game"],r["ply"]) for r in chosen}
     for r in mates:
         if (r["game"],r["ply"]) not in seen:
