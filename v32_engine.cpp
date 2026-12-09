@@ -216,14 +216,13 @@ struct SearchStopped {};
 class MoveGuard {
 public:
     MoveGuard(Position& position, const Move& move)
-        : position_(position), move_(move), undo_(position.makeMoveUnchecked(move_, false)) {}
+        : position_(position), undo_(position.makeMoveUnchecked(move, false)) {}
     MoveGuard(const MoveGuard&) = delete;
     MoveGuard& operator=(const MoveGuard&) = delete;
-    ~MoveGuard() { position_.unmakeMoveUnchecked(move_, undo_); }
+    ~MoveGuard() { position_.unmakeMoveUnchecked(undo_); }
 
 private:
     Position& position_;
-    Move move_;
     Position::Undo undo_;
 };
 
@@ -604,7 +603,7 @@ Position::Undo Position::makeMove(const Move& move) {
     const int movingSide = side_;
     Undo undo = makeMoveUnchecked(canonical, true);
     if (inCheck(movingSide)) {
-        unmakeMoveUnchecked(canonical, undo);
+        unmakeMoveUnchecked(undo);
         throw std::invalid_argument("Move leaves the moving side's king in check");
     }
     return undo;
@@ -683,10 +682,11 @@ void Position::unmakeMove(const Move& move, const Undo& undo) {
         || hash_ != undo.newHash || stateToken_ != undo.newStateToken) {
         throw std::invalid_argument("Undo does not match the supplied move and current position");
     }
-    unmakeMoveUnchecked(applied, undo);
+    unmakeMoveUnchecked(undo);
 }
 
-void Position::unmakeMoveUnchecked(const Move& move, const Undo& undo) {
+void Position::unmakeMoveUnchecked(const Undo& undo) {
+    const Move& move = undo.appliedMove;
     if (!history_.empty()) history_.pop_back();
     side_ ^= 1;
     const int from = move.from, to = move.to;

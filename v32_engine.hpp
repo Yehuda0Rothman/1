@@ -136,7 +136,7 @@ public:
 private:
     friend class MoveGuard;
     Undo makeMoveUnchecked(const Move& move, bool trackUndoToken);
-    void unmakeMoveUnchecked(const Move& move, const Undo& undo);
+    void unmakeMoveUnchecked(const Undo& undo);
 
     std::array<int, BOARD_SQUARE_COUNT> board_{}; // 0 = empty; otherwise side * PIECE_TYPE_COUNT + type + 1
     std::array<std::array<Bitboard, PIECE_TYPE_COUNT>, 2> pieces_{};
