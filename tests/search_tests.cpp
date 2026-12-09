@@ -111,7 +111,7 @@ int main() {
     // A node limit interrupts a deeper iteration but preserves the last completed one.
     engine.clearHash();
     SearchLimits limited;
-    limited.depth = 64;
+    limited.depth = MAX_SEARCH_DEPTH;
     limited.nodeLimit = 1000;
     const SearchResult interrupted = engine.search(Position(), limited);
     if (!interrupted.hasMove || interrupted.depth < 1 || interrupted.depth >= limited.depth

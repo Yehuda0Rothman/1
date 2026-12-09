@@ -162,7 +162,7 @@ int main() {
             }
             SearchLimits limits;
             for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
-                if (tokens[i] == "depth") limits.depth = std::clamp(asInt(tokens[i + 1], 8), 1, 64);
+                if (tokens[i] == "depth") limits.depth = asInt(tokens[i + 1], 8);
                 else if (tokens[i] == "movetime") limits.moveTimeMs = std::max(1, asInt(tokens[i + 1], 1000));
                 else if (tokens[i] == "nodes") limits.nodeLimit = static_cast<std::uint64_t>(std::max(1, asInt(tokens[i + 1], 100000)));
             }
