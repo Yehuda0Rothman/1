@@ -32,6 +32,7 @@ jobs:
           cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=ON
           cmake --build build-release --parallel 2
           ctest --test-dir build-release --output-on-failure
+          python tools/check_uci_position.py build-release/v32-engine
 
       - name: Build and test with ASan and UBSan
         run: |

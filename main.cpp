@@ -91,34 +91,66 @@ int main() {
         } else if (command == "position") {
             stopAndJoin();
             std::string mode;
-            input >> mode;
-            if (mode == "startpos") {
-                position = Position();
-            } else if (mode == "fen") {
-                std::string fen, token;
-                for (int i = 0; i < 6 && input >> token; ++i) fen += (i ? " " : "") + token;
-                if (!fen.empty()) {
-                    std::string error;
-                    if (!position.setFen(fen, &error)) {
-                        std::cout << "info string invalid FEN: " << error << "\n" << std::flush;
-                        continue;
-                    }
-                }
+            if (!(input >> mode)) {
+                std::cout << "info string invalid position command: missing startpos or fen\n" << std::flush;
+                continue;
             }
-            std::string token;
-            if (input >> token && token == "moves") {
+
+            // Build the requested position separately. A bad token must not leave
+            // the live board half-updated by the legal prefix of a move sequence.
+            Position nextPosition;
+            if (mode == "fen") {
+                std::string fen, field;
+                bool completeFen = true;
+                for (int i = 0; i < 6; ++i) {
+                    if (!(input >> field)) {
+                        completeFen = false;
+                        break;
+                    }
+                    if (i) fen.push_back(' ');
+                    fen += field;
+                }
+                if (!completeFen) {
+                    std::cout << "info string invalid FEN: expected six fields\n" << std::flush;
+                    continue;
+                }
+                std::string error;
+                if (!nextPosition.setFen(fen, &error)) {
+                    std::cout << "info string invalid FEN: " << error << "\n" << std::flush;
+                    continue;
+                }
+            } else if (mode != "startpos") {
+                std::cout << "info string invalid position mode: " << mode << "\n" << std::flush;
+                continue;
+            }
+
+            std::string section;
+            if (input >> section) {
+                if (section != "moves") {
+                    std::cout << "info string unexpected position argument: " << section << "\n" << std::flush;
+                    continue;
+                }
+                std::string token;
+                bool validSequence = true;
                 while (input >> token) {
                     bool parsed = false;
-                    const Move wanted = Position::parseUciMove(token, position, &parsed);
-                    if (!parsed) { std::cout << "info string illegal move in position command: " << token << "\n"; break; }
+                    const Move wanted = Position::parseUciMove(token, nextPosition, &parsed);
+                    if (!parsed) {
+                        std::cout << "info string illegal move in position command: " << token << "\n" << std::flush;
+                        validSequence = false;
+                        break;
+                    }
                     try {
-                        position.makeMove(wanted);
+                        nextPosition.makeMove(wanted);
                     } catch (const std::invalid_argument&) {
-                        std::cout << "info string rejected illegal move: " << token << "\n";
+                        std::cout << "info string rejected illegal move: " << token << "\n" << std::flush;
+                        validSequence = false;
                         break;
                     }
                 }
+                if (!validSequence) continue;
             }
+            position = std::move(nextPosition);
         } else if (command == "go") {
             stopAndJoin();
             std::vector<std::string> tokens;
