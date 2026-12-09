@@ -1002,7 +1002,7 @@ int Engine::scoreToTT(int score, int ply) const {
 
 std::uint64_t Engine::transpositionKey(const Position& position) const {
     // The 50-move counter affects draw outcomes but is not part of repetition identity.
-    const std::size_t rule50 = static_cast<std::size_t>(std::clamp(position.halfmove_, 0, FIFTY_MOVE_RULE_PLIES));
+    const std::size_t rule50 = static_cast<std::size_t>(std::min(position.halfmove_, FIFTY_MOVE_RULE_PLIES));
     return position.hash_ ^ Z.rule50[rule50];
 }
 
@@ -1018,7 +1018,7 @@ void Engine::storeTT(std::uint64_t key, int depth, int score, Bound bound, const
     entry.key = key;
     entry.move = move;
     entry.score = static_cast<std::int16_t>(std::clamp(scoreToTT(score, ply), -32760, 32760));
-    entry.depth = static_cast<std::int8_t>(std::clamp(depth, -1, 127));
+    entry.depth = static_cast<std::int8_t>(depth);
     entry.bound = bound;
     entry.age = age_;
 }
