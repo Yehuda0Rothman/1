@@ -1009,13 +1009,11 @@ std::uint64_t Engine::transpositionKey(const Position& position) const {
 }
 
 const Engine::TTEntry* Engine::probeTT(std::uint64_t key) const {
-    if (tt_.empty()) return nullptr;
     const TTEntry& entry = tt_[key & ttMask_];
     return entry.bound && entry.key == key ? &entry : nullptr;
 }
 
 void Engine::storeTT(std::uint64_t key, int depth, int score, Bound bound, const Move& move, int ply) {
-    if (tt_.empty()) return;
     TTEntry& entry = tt_[key & ttMask_];
     if (entry.bound && entry.key != key && entry.age == age_ && entry.depth > depth + 2) return;
     if (entry.key == key && entry.depth > depth && bound != EXACT) return;
