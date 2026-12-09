@@ -68,6 +68,8 @@ inline Bitboard bit(int square) { return 1ULL << square; }
 inline int fileOf(int square) { return square & 7; }
 inline int rankOf(int square) { return square >> 3; }
 inline int pieceCode(int side, int type) { return side * PIECE_TYPE_COUNT + type + 1; }
+constexpr int enPassantTargetRank(int side) { return side == WHITE ? 5 : 2; }
+constexpr int enPassantPawnOffset(int side) { return side == WHITE ? -8 : 8; }
 inline int codeSide(int code) { return (code - 1) / PIECE_TYPE_COUNT; }
 inline int codeType(int code) { return (code - 1) % PIECE_TYPE_COUNT; }
 inline bool isValidPieceCode(int code) { return code >= 1 && code <= PIECE_CODE_COUNT; }
@@ -326,8 +328,8 @@ bool Position::hasLegalEnPassantCapture() {
     if (epSquare_ == NO_SQUARE || board_[epSquare_] != 0) return false;
 
     // White can capture onto rank 6; Black can capture onto rank 3.
-    if (rankOf(epSquare_) != (side_ == WHITE ? 5 : 2)) return false;
-    const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
+    if (rankOf(epSquare_) != enPassantTargetRank(side_)) return false;
+    const int capturedSquare = epSquare_ + enPassantPawnOffset(side_);
     const int capturedPawn = pieceCode(side_ ^ 1, PAWN);
     if (board_[capturedSquare] != capturedPawn) return false;
 
@@ -435,11 +437,10 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
 
         // The target is rank 6 for White to move or rank 3 for Black to move.
         // The just-moved enemy pawn must be behind it, and its origin must be empty.
-        const int expectedRank = side_ == WHITE ? 5 : 2;
-        const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
-        const int originSquare = epSquare_ + (side_ == WHITE ? 8 : -8);
+        const int capturedSquare = epSquare_ + enPassantPawnOffset(side_);
+        const int originSquare = epSquare_ - enPassantPawnOffset(side_);
         const int previousPawn = pieceCode(side_ ^ 1, PAWN);
-        if (rankOf(epSquare_) != expectedRank || board_[epSquare_] != 0
+        if (rankOf(epSquare_) != enPassantTargetRank(side_) || board_[epSquare_] != 0
             || board_[capturedSquare] != previousPawn || board_[originSquare] != 0) {
             return fail("Invalid en-passant position in FEN");
         }
@@ -821,13 +822,12 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     int captureSquare = move.to;
     int victimCode = position.pieceAt(move.to);
     if (move.flags & FLAG_EN_PASSANT) {
-        const int enPassantRank = sideToMove == WHITE ? 5 : 2;
         if ((move.flags & FLAG_CAPTURE) == 0
             || position.epSquare_ != move.to || victimCode != 0
-            || movingType != PAWN || rankOf(move.to) != enPassantRank
+            || movingType != PAWN || rankOf(move.to) != enPassantTargetRank(sideToMove)
             || !(pawnAttacks(move.from, sideToMove) & bit(move.to))) return 0;
         // The validated en-passant rank and destination keep the captured square on the board.
-        captureSquare = move.to + (sideToMove == WHITE ? -8 : 8);
+        captureSquare = move.to + enPassantPawnOffset(sideToMove);
         victimCode = position.pieceAt(captureSquare);
         if (victimCode != pieceCode(sideToMove ^ 1, PAWN)) return 0;
     } else if (victimCode
