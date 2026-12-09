@@ -59,6 +59,11 @@ def main() -> int:
         print(result.stdout, file=sys.stderr)
         return 1
 
+    if "option name Hash type spin default 64 min 1 max 2048" not in result.stdout:
+        print("FAIL UCI Hash option defaults or limits changed", file=sys.stderr)
+        print(result.stdout, file=sys.stderr)
+        return 1
+
     fen_lines = [
         line.removeprefix("info string fen ")
         for line in result.stdout.splitlines()
