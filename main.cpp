@@ -45,7 +45,7 @@ void printPerft(Engine& engine, Position& position, int depth) {
 
 int main() {
     using namespace v32;
-    Engine engine(64);
+    Engine engine(DEFAULT_INTERFACE_HASH_MB);
     Position position;
     std::thread searchThread;
     auto stopAndJoin = [&]() {
@@ -63,7 +63,8 @@ int main() {
 
         if (command == "uci") {
             std::cout << "id name " << engine.name() << " C++\nid author V32 project\n"
-                      << "option name Hash type spin default 64 min 1 max 2048\n"
+                      << "option name Hash type spin default " << DEFAULT_INTERFACE_HASH_MB
+                      << " min 1 max " << MAX_UCI_HASH_MB << "\n"
                       << "uciok\n" << std::flush;
         } else if (command == "isready") {
             std::cout << "readyok\n" << std::flush;
@@ -86,7 +87,9 @@ int main() {
             const std::string name = valuePos == std::string::npos ? setting : setting.substr(0, valuePos);
             const std::string value = valuePos == std::string::npos ? "" : setting.substr(valuePos + 7);
             if (name == "Hash") {
-                engine.setHashSize(static_cast<std::size_t>(std::clamp(asInt(value, 64), 1, 2048)));
+                engine.setHashSize(static_cast<std::size_t>(
+                    std::clamp(asInt(value, static_cast<int>(DEFAULT_INTERFACE_HASH_MB)),
+                               1, MAX_UCI_HASH_MB)));
             }
         } else if (command == "position") {
             stopAndJoin();
