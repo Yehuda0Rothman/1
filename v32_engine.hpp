@@ -116,6 +116,8 @@ public:
         int oldFullmove = 1;
         std::uint64_t oldHash = 0;
         std::uint64_t newHash = 0;
+        std::uint64_t oldStateToken = 0;
+        std::uint64_t newStateToken = 0;
         std::uint8_t oldNullMoveDepth = 0;
         Move appliedMove{};
     };
@@ -146,6 +148,7 @@ private:
     int fullmove_ = 1;
     std::uint64_t hash_ = 0;
     std::uint64_t pawnHash_ = 0;
+    std::uint64_t stateToken_ = 0;
     std::vector<std::uint64_t> history_;
     // Null-move pruning creates a hypothetical line, not a legal game history.
     std::uint8_t nullMoveDepth_ = 0;

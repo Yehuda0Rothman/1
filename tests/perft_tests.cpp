@@ -302,6 +302,37 @@ int main() {
     };
     Position::Undo invalidNullUndo;
     expectRejectedNullUndo(invalidNullUndo, "default undo token");
+    // The repetition hash omits an uncapturable en-passant right. A null-move
+    // undo from the otherwise identical no-EP position must not be reusable here.
+    Position noEpNull("4k3/8/8/4p3/8/8/8/4K1N1 w - - 0 1");
+    Position withEpNull("4k3/8/8/4p3/8/8/8/4K1N1 w - e6 0 1");
+    if (noEpNull.hash() != withEpNull.hash()) {
+        std::cerr << "FAIL null-undo setup expected equal hashes without a legal EP capture" << std::endl;
+        return 1;
+    }
+    Position::Undo foreignNullUndo;
+    Position::Undo ownEpNullUndo;
+    noEpNull.makeNullMove(foreignNullUndo);
+    withEpNull.makeNullMove(ownEpNullUndo);
+    if (noEpNull.hash() != withEpNull.hash()) {
+        std::cerr << "FAIL null-undo setup did not produce equal post-null hashes" << std::endl;
+        return 1;
+    }
+    bool foreignNullRejected = false;
+    const std::string withEpNullFen = withEpNull.fen();
+    try {
+        withEpNull.unmakeNullMove(foreignNullUndo);
+    } catch (const std::invalid_argument&) {
+        foreignNullRejected = true;
+    }
+    if (!foreignNullRejected || withEpNull.fen() != withEpNullFen) {
+        std::cerr << "FAIL null-move undo token from a different EP state was accepted" << std::endl;
+        return 1;
+    }
+    withEpNull.unmakeNullMove(ownEpNullUndo);
+    noEpNull.unmakeNullMove(foreignNullUndo);
+    std::cout << "PASS null-move undo tokens reject identical hashes from different FEN states" << std::endl;
+
     Position::Undo nullUndo;
     repetition.makeNullMove(nullUndo);
     if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 0) {
