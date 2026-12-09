@@ -22,6 +22,7 @@ def main() -> int:
         return 2
 
     commands = "\n".join([
+        "uci",
         "position startpos moves e2e4",
         "position startpos moves e2e4 e7e5 not-a-move",
         "d",
@@ -52,6 +53,11 @@ def main() -> int:
     if result.returncode != 0:
         print(f"FAIL UCI engine exited with {result.returncode}", file=sys.stderr)
         print(result.stderr, file=sys.stderr)
+        return 1
+
+    if "id name V32 Native C++" not in result.stdout:
+        print("FAIL UCI engine name changed", file=sys.stderr)
+        print(result.stdout, file=sys.stderr)
         return 1
 
     fen_lines = [
