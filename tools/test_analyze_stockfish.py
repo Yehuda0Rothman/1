@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 from io import StringIO
 from pathlib import Path
@@ -7,7 +8,28 @@ import chess
 import chess.engine
 
 from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_eval, split_score
-from review_stockfish_transitions import review_candidates, write_assessment_table
+from review_stockfish_transitions import (
+    load_review_inputs, review_candidates, write_assessment_table,
+)
+
+class ReviewInputLoadingTests(unittest.TestCase):
+    def test_shared_loader_reads_moves_and_marks_prior_reviews_by_game_and_ply(self):
+        with tempfile.TemporaryDirectory() as folder:
+            input_dir = Path(folder)
+            (input_dir / "moves.csv").write_text(
+                "game,ply,uci\n1,7,e2e4\n1,9,d2d4\n2,3,g1f3\n",
+                encoding="utf-8",
+            )
+            (input_dir / "critical-move-review.csv").write_text(
+                "game,ply,assessment\n1,7,confirmed_blunder\n2,3,reviewed\n",
+                encoding="utf-8",
+            )
+
+            moves, seen = load_review_inputs(input_dir)
+
+        self.assertEqual([row["uci"] for row in moves], ["e2e4", "d2d4", "g1f3"])
+        self.assertEqual(seen, {(1, 7), (2, 3)})
+
 
 class ReviewCandidateTests(unittest.TestCase):
     def test_shared_review_uses_same_root_and_classifies_cp_loss(self):
