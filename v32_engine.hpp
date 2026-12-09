@@ -37,7 +37,7 @@ struct Move {
     std::uint8_t flags = 0;
 
     friend bool operator==(const Move&, const Move&) = default;
-    [[nodiscard]] bool isNull() const { return from == to && flags == 0; }
+    [[nodiscard]] bool isNull() const { return from == to && promotion == 0 && flags == 0; }
 };
 
 struct SearchLimits {
@@ -162,6 +162,7 @@ private:
     void recomputeHash();
     void toggleEnPassantHash();
     [[nodiscard]] bool hasLegalEnPassantCapture();
+    friend int staticExchangeEvaluation(const Position& position, const Move& move);
     friend class Engine;
 };
 
