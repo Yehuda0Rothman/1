@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import tempfile
 import unittest
 from io import StringIO
@@ -11,6 +13,26 @@ from analyze_stockfish import comparison_cp_loss, classify, deep_review, format_
 from review_stockfish_transitions import (
     load_review_inputs, review_candidates, write_assessment_table,
 )
+
+class ReviewCliSmokeTests(unittest.TestCase):
+    def test_review_scripts_accept_help_and_expose_shared_options(self):
+        scripts = (
+            "review_stockfish_transitions.py",
+            "review_stockfish_cp_losses.py",
+            "review_stockfish_lost_games.py",
+        )
+        for script in scripts:
+            with self.subTest(script=script):
+                result = subprocess.run(
+                    [sys.executable, str(Path(__file__).with_name(script)), "--help"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                for option in ("--input-dir", "--engine", "--output", "--depth", "--threads", "--hash"):
+                    self.assertIn(option, result.stdout)
+
 
 class ReviewInputLoadingTests(unittest.TestCase):
     def test_shared_loader_reads_moves_and_marks_prior_reviews_by_game_and_ply(self):
