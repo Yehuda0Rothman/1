@@ -536,6 +536,24 @@ int main() {
         std::cerr << "FAIL pinned en-passant right was treated as a legal capture\n";
         return 1;
     }
+
+    // Black's en-passant capture uses the mirrored target rank and captured-pawn square.
+    Position blackLegalEp("4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1");
+    Position blackLegalEpAbsent("4k3/8/8/8/3Pp3/8/8/4K3 b - - 0 1");
+    bool blackEpParsed = false;
+    const Move blackEpMove = Position::parseUciMove("e4d3", blackLegalEp, &blackEpParsed);
+    if (blackLegalEp.hash() == blackLegalEpAbsent.hash()
+        || !blackEpParsed || !blackLegalEp.isLegalMove(blackEpMove)) {
+        std::cerr << "FAIL Black en-passant target or capture was not recognized\n";
+        return 1;
+    }
+    const auto blackEpUndo = blackLegalEp.makeMove(blackEpMove);
+    if (blackLegalEp.fen() != "4k3/8/8/8/8/3p4/8/4K3 w - - 0 2") {
+        std::cerr << "FAIL Black en-passant capture removed the wrong pawn square\n";
+        return 1;
+    }
+    blackLegalEp.unmakeMove(blackEpMove, blackEpUndo);
+    std::cout << "PASS Black en-passant hashing, legality and make/unmake\n";
     // FEN must describe the actual double-pawn move behind the EP target.
     expectRejectedFen("4k3/8/8/4p3/8/8/8/4K3 w - e5 0 1", "wrong en-passant target rank");
     expectRejectedFen("4k3/8/8/8/8/8/8/4K3 w - e6 0 1", "missing double-pushed pawn");
