@@ -1153,7 +1153,7 @@ void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation
     const std::size_t index = position.pawnHash_ & PAWN_HISTORY_MASK;
     preparePawnHistory(position);
     const int difference = searchScore - rawEvaluation;
-    const int bonus = std::clamp(difference * std::max(1, depth) / 32, -64, 64);
+    const int bonus = std::clamp(difference * depth / 32, -64, 64);
     std::int16_t& value = correctionHistory_[position.side_][index];
     const int updated = static_cast<int>(value) + bonus
                       - static_cast<int>(value) * std::abs(bonus) / 1024;
