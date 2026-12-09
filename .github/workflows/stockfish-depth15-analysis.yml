@@ -7,12 +7,14 @@ on:
       - "tools/analyze_stockfish.py"
       - "tools/test_analyze_stockfish.py"
       - ".github/workflows/stockfish-depth15-analysis.yml"
+      - ".github/actions/setup-stockfish19/action.yml"
   push:
     branches: [main]
     paths:
       - "tools/analyze_stockfish.py"
       - "tools/test_analyze_stockfish.py"
       - ".github/workflows/stockfish-depth15-analysis.yml"
+      - ".github/actions/setup-stockfish19/action.yml"
   workflow_dispatch:
     inputs:
       analyze_match:
@@ -35,6 +37,17 @@ jobs:
       - name: Test analyzer
         run: python3 -m unittest discover -s tools -p 'test_*.py' -v
 
+  validate-stockfish-setup:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Stockfish 19
+        uses: ./.github/actions/setup-stockfish19
+      - name: Verify executable is available to following steps
+        run: test -x "$STOCKFISH"
+
   stockfish-depth15-analysis:
     needs: test-analyzer
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.analyze_match == true)
@@ -52,27 +65,8 @@ jobs:
           run-id: 47995971434
           name: v32-pawn-structure-match
           path: match-artifact
-      - name: Restore cached Stockfish 19
-        id: stockfish-cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/stockfish
-          key: stockfish-19-linux-x86-64-sf_19-v1
-      - name: Download official Stockfish 19
-        if: steps.stockfish-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/stockfish"
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
-          tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
-      - name: Configure Stockfish executable
-        run: |
-          set -euo pipefail
-          find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -exec chmod +x {} +
-          STOCKFISH="$(find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -perm /111 | head -n 1)"
-          test -n "$STOCKFISH"
-          echo "STOCKFISH=$STOCKFISH" >> "$GITHUB_ENV"
-          "$STOCKFISH" <<< "quit"
+      - name: Set up Stockfish 19
+        uses: ./.github/actions/setup-stockfish19
       - name: Analyze positions and review major losses
         run: |
           set -euo pipefail
@@ -85,29 +79,11 @@ jobs:
           path: stockfish-depth15/
           if-no-files-found: warn
           retention-days: 30
-
   cache-stockfish19:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && inputs.analyze_match != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Restore cached Stockfish 19
-        id: stockfish-cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/stockfish
-          key: stockfish-19-linux-x86-64-sf_19-v1
-      - name: Download Stockfish 19 only on cache miss
-        if: steps.stockfish-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/stockfish"
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/stockfish19.tar.gz" https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
-          tar -xzf "$RUNNER_TEMP/stockfish19.tar.gz" -C "$RUNNER_TEMP/stockfish"
-      - name: Verify cached Stockfish executable
-        run: |
-          set -euo pipefail
-          find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -exec chmod +x {} +
-          STOCKFISH="$(find "$RUNNER_TEMP/stockfish" -type f -name 'stockfish*' -perm /111 | head -n 1)"
-          test -n "$STOCKFISH"
-          "$STOCKFISH" <<< "quit"
+      - uses: actions/checkout@v5
+      - name: Set up Stockfish 19
+        uses: ./.github/actions/setup-stockfish19
