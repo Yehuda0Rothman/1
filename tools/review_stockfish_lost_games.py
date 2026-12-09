@@ -4,7 +4,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import chess.pgn
-from review_stockfish_transitions import read_csv, review_candidates, write_assessment_table, write_csv
+from review_stockfish_transitions import (
+    add_review_arguments, load_review_inputs, review_candidates,
+    write_assessment_table, write_csv,
+)
 
 def candidate_lost_games(pgn_path):
     lost=set()
@@ -24,18 +27,11 @@ def candidate_lost_games(pgn_path):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--input-dir",type=Path,required=True)
-    p.add_argument("--pgn",type=Path,required=True)
-    p.add_argument("--engine",type=Path,required=True)
-    p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--threshold-cp",type=int,default=200)
-    p.add_argument("--depth",type=int,default=20)
-    p.add_argument("--threads",type=int,default=2)
-    p.add_argument("--hash",type=int,default=512)
+    add_review_arguments(p)
+    p.add_argument("--pgn", type=Path, required=True)
+    p.add_argument("--threshold-cp", type=int, default=200)
     a=p.parse_args()
-    moves=read_csv(a.input_dir/"moves.csv")
-    prior=read_csv(a.input_dir/"critical-move-review.csv")
-    seen={(int(r["game"]),int(r["ply"])) for r in prior}
+    moves, seen = load_review_inputs(a.input_dir)
     lost_games=candidate_lost_games(a.pgn)
     candidates=[
         r for r in moves
