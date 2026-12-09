@@ -990,9 +990,6 @@ bool Engine::getDrawOrMateScore(Position& position, bool inCheck, int ply, int& 
     return false;
 }
 
-int Engine::scoreFromTT(int score, int ply) const {
-    return scoreToTT(score, -ply);
-}
 int Engine::scoreToTT(int score, int ply) const {
     if (score > MATE_SCORE_THRESHOLD) return score + ply;
     if (score < -MATE_SCORE_THRESHOLD) return score - ply;
@@ -1337,7 +1334,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     Move ttMove{};
     if (tt) {
         ttMove = tt->move;
-        const int ttScore = scoreFromTT(tt->score, ply);
+        const int ttScore = scoreToTT(tt->score, -ply);
         if (tt->depth >= depth) {
             if (tt->bound == EXACT) return ttScore;
             if (tt->bound == LOWER && ttScore >= beta) return ttScore;
