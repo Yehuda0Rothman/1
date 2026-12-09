@@ -1172,7 +1172,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     preparePawnHistory(position);
     updateHistoryValue(pawnHistory_[pawnIndex].values[pieceMoveHistoryIndex(movingPiece, move.to)], bonus);
 
-    if (ply >= 0 && ply < LOW_PLY_HISTORY_SIZE)
+    if (ply < LOW_PLY_HISTORY_SIZE)
         updateHistoryValue(lowPlyHistory_[ply][side][move.from][move.to], bonus);
 
     // Each continuation table learns which move tends to work after an earlier move.
@@ -1235,10 +1235,8 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
         return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
                         : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory;
     }
-    if (ply < MAX_PLY) {
-        if (killers_[ply][0] == move) return 900'000;
-        if (killers_[ply][1] == move) return 800'000;
-    }
+    if (killers_[ply][0] == move) return 900'000;
+    if (killers_[ply][1] == move) return 800'000;
     const PreviousMoveContext& last = previous[0];
     if (!last.move.isNull() && isValidPieceCode(last.pieceCode)
         && counterMoves_[last.pieceCode - 1][last.move.to] == move)
@@ -1442,7 +1440,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
             const int bonus = std::min(4096, depth * depth * 32);
             const int malus = -bonus / 2;
             if (quiet) {
-                if (ply < MAX_PLY && !(killers_[ply][0] == move)) {
+                if (killers_[ply][0] != move) {
                     killers_[ply][1] = killers_[ply][0];
                     killers_[ply][0] = move;
                 }
