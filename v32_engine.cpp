@@ -828,8 +828,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
         // The validated en-passant rank and destination keep the captured square on the board.
         captureSquare = move.to + (sideToMove == WHITE ? -8 : 8);
         victimCode = position.pieceAt(captureSquare);
-        if (!isValidPieceCode(victimCode) || codeSide(victimCode) != (sideToMove ^ 1)
-            || codeType(victimCode) != PAWN) return 0;
+        if (victimCode != pieceCode(sideToMove ^ 1, PAWN)) return 0;
     } else if (victimCode
         && (!isValidPieceCode(victimCode) || codeSide(victimCode) != (sideToMove ^ 1)
             || codeType(victimCode) == KING)) {
