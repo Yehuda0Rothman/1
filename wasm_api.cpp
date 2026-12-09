@@ -20,8 +20,7 @@ extern "C" {
 
 V32_KEEPALIVE int v32_set_fen(const char* fen) {
     if (!fen) return 0;
-    std::string error;
-    return position.setFen(fen, &error) ? 1 : 0;
+    return position.setFen(fen) ? 1 : 0;
 }
 
 V32_KEEPALIVE const char* v32_search(int depth, int moveTimeMs) {
