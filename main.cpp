@@ -62,7 +62,7 @@ int main() {
         if (command.empty()) continue;
 
         if (command == "uci") {
-            std::cout << "id name V32 Native C++\nid author V32 project\n"
+            std::cout << "id name " << engine.name() << " C++\nid author V32 project\n"
                       << "option name Hash type spin default 64 min 1 max 2048\n"
                       << "uciok\n" << std::flush;
         } else if (command == "isready") {
