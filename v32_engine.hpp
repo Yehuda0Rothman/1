@@ -209,6 +209,7 @@ private:
     // זיכרון רצפים עמוק יותר: מהלך לפני הקודם ומהלך לפני שניים.
     std::vector<std::int16_t> continuation2History_;
     std::vector<std::int16_t> continuation4History_;
+    // Contexts are either default-empty or populated from a generated move and its destination piece.
     struct PreviousMoveContext {
         Move move{};
         std::uint8_t pieceCode = 0;

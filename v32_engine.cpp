@@ -1174,7 +1174,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
         const int previousPiece = context.pieceCode;
-        if (context.move.isNull() || !isValidPieceCode(previousPiece)) continue;
+        if (context.move.isNull()) continue;
         const std::size_t index = continuationHistoryIndex(previousPiece, context.move.to, movingPiece, move.to);
         if (distance == 0) {
             const int kind = continuationContext(context.inCheck, context.capture);
@@ -1199,7 +1199,7 @@ int Engine::quietHistoryScore(int side, const Move& move, int movingPiece,
     int score = history_[side][move.from][move.to] + pieceHistory_[movingPiece - 1][move.to];
     for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
-        if (context.move.isNull() || !isValidPieceCode(context.pieceCode)) continue;
+        if (context.move.isNull()) continue;
         const std::size_t index = continuationHistoryIndex(context.pieceCode, context.move.to, movingPiece, move.to);
         if (distance == 0)
             score += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
@@ -1232,8 +1232,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (killers_[ply][0] == move) return 900'000;
     if (killers_[ply][1] == move) return 800'000;
     const PreviousMoveContext& last = previous[0];
-    if (!last.move.isNull() && isValidPieceCode(last.pieceCode)
-        && counterMoves_[last.pieceCode - 1][last.move.to] == move)
+    if (!last.move.isNull() && counterMoves_[last.pieceCode - 1][last.move.to] == move)
         return 750'000;
     int score = quietHistoryScore(position.side_, move, movingPiece, previous);
     const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & PAWN_HISTORY_MASK];
