@@ -40,6 +40,8 @@ int main() {
         Move{1, 64, 0, 0},
         Move{1, 18, 255, 0},
         Move{1, 0, 0, 2},
+        Move{1, 18, KNIGHT + 1, 0}, // a knight cannot promote
+        Move{12, 20, QUEEN + 1, 0}, // e2-e3 is not a promotion
     };
     for (const Move& move : malformedMoves) {
         if (staticExchangeEvaluation(malformedInput, move) != 0) {
@@ -52,6 +54,28 @@ int main() {
         return 1;
     }
     std::cout << "PASS SEE safely rejects malformed external moves\n";
+
+    Position ownPieceCapture("4k3/8/8/3N4/4P3/8/8/4K3 w - - 0 1");
+    if (staticExchangeEvaluation(ownPieceCapture, Move{28, 35, 0, 0}) != 0) {
+        std::cerr << "FAIL SEE treated a friendly piece as a capture target\n";
+        return 1;
+    }
+    Position wrongSideCapture("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+    if (staticExchangeEvaluation(wrongSideCapture, Move{35, 28, 0, 0}) != 0) {
+        std::cerr << "FAIL SEE accepted a move by the side that is not to move\n";
+        return 1;
+    }
+    Position falseEnPassant("4k3/8/8/3nP3/8/8/8/4K3 w - - 0 1");
+    if (staticExchangeEvaluation(falseEnPassant, Move{36, 43, 0, 3}) != 0) {
+        std::cerr << "FAIL SEE accepted an en-passant flag without an en-passant pawn\n";
+        return 1;
+    }
+    Position occupiedEnPassant("4k3/8/3q4/3pP3/8/8/8/4K3 w - - 0 1");
+    if (staticExchangeEvaluation(occupiedEnPassant, Move{36, 43, 0, 3}) != 0) {
+        std::cerr << "FAIL SEE accepted an en-passant capture onto an occupied square\n";
+        return 1;
+    }
+    std::cout << "PASS SEE rejects friendly captures, wrong-side moves and forged special flags\n";
 
     expectSee("undefended queen", "7k/8/8/8/4q3/8/8/4R1K1 w - - 0 1", "e1e4", 950);
     expectSee("rook loses to rook recapture", "k3r3/8/8/8/4p3/8/8/4R1K1 w - - 0 1", "e1e4", -400);
