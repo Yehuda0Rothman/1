@@ -512,6 +512,11 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
             moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, flags});
         }
     };
+    const auto appendPromotions = [&](int from, int to, std::uint8_t flags) {
+        for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT})
+            moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to),
+                             static_cast<std::uint8_t>(promo + 1), flags});
+    };
 
     Bitboard pawns = pieces_[side_][PAWN];
     while (pawns) {
@@ -523,7 +528,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         if (to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
             if (rankOf(to) == promotionRank) {
                 // Quiet promotions are tactical moves and belong in captures-only generation.
-                for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT}) moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), static_cast<std::uint8_t>(promo + 1), 0});
+                appendPromotions(from, to, 0);
             } else if (!capturesOnly) {
                 moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, 0});
                 const int to2 = from + step * 2;
@@ -538,7 +543,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
             const bool promotion = rankOf(target) == promotionRank;
             const std::uint8_t flags = static_cast<std::uint8_t>(FLAG_CAPTURE | (ep ? FLAG_EN_PASSANT : 0));
             if (promotion) {
-                for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT}) moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(target), static_cast<std::uint8_t>(promo + 1), flags});
+                appendPromotions(from, target, flags);
             } else moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(target), 0, flags});
         }
     }
