@@ -35,6 +35,17 @@ def assess(best_cp, best_mate, played_cp, played_mate, same_move, cp_loss):
 def read_csv(path):
     with path.open(newline="", encoding="utf-8") as f: return list(csv.DictReader(f))
 
+
+def write_assessment_table(output, results):
+    counts = {}
+    for row in results:
+        assessment = row["assessment"]
+        counts[assessment] = counts.get(assessment, 0) + 1
+    output.write("| Assessment | Count |\n|---|---:|\n")
+    for name, count in sorted(counts.items()):
+        output.write(f"| {name} | {count}\n")
+
+
 def review_candidates(engine_path, candidates, depth, threads, hash_mb,
                       progress_field="ply", start_message=""):
     engine = chess.engine.SimpleEngine.popen_uci(str(engine_path.resolve()), timeout=600)
@@ -108,12 +119,9 @@ def main():
         start_message=f"{len(candidates)} remaining positions at depth {a.depth}",
     )
     write_csv(a.output/"remaining-mate-transition-review.csv",results)
-    counts={}
-    for r in results: counts[r["assessment"]]=counts.get(r["assessment"],0)+1
     with (a.output/"summary.md").open("w",encoding="utf-8") as f:
         f.write(f"# Remaining Stockfish mate-transition review\n\n- Engine: {engine_name}\n- Search depth: {a.depth}\n- Remaining positions checked: {len(results)}\n\n")
-        f.write("| Assessment | Count |\n|---|---:|\n")
-        for name,count in sorted(counts.items()): f.write(f"| {name} | {count} |\n")
+        write_assessment_table(f, results)
         f.write("\nSame-root comparison: when the unrestricted best move is the played move, CP loss is set to zero to avoid independent-search noise. Mate distances remain separate from centipawns.\n")
     print(f"Completed review of {len(results)} positions.",flush=True)
     return 0
