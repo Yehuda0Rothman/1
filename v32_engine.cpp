@@ -26,6 +26,17 @@ constexpr int CASTLE_WHITE_KING_SIDE = 1;
 constexpr int CASTLE_WHITE_QUEEN_SIDE = 2;
 constexpr int CASTLE_BLACK_KING_SIDE = 4;
 constexpr int CASTLE_BLACK_QUEEN_SIDE = 8;
+
+constexpr int kingHomeSquare(int side) { return side == WHITE ? 4 : 60; }
+constexpr int kingSideCastlingRight(int side) {
+    return side == WHITE ? CASTLE_WHITE_KING_SIDE : CASTLE_BLACK_KING_SIDE;
+}
+constexpr int queenSideCastlingRight(int side) {
+    return side == WHITE ? CASTLE_WHITE_QUEEN_SIDE : CASTLE_BLACK_QUEEN_SIDE;
+}
+constexpr int castlingRightsForSide(int side) {
+    return kingSideCastlingRight(side) | queenSideCastlingRight(side);
+}
 constexpr std::array<int, 8> KNIGHT_DF{-2, -2, -1, -1, 1, 1, 2, 2};
 constexpr std::array<int, 8> KNIGHT_DR{-1, 1, -2, 2, -2, 2, -1, 1};
 constexpr std::array<int, 8> KING_DF{-1, 0, 1, -1, 1, -1, 0, 1};
@@ -585,14 +596,14 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         if (capturesOnly) targets &= enemy;
         appendTargets(from, targets);
         if (capturesOnly || inCheck(side_)) continue;
-        const int home = side_ == WHITE ? 4 : 60;
+        const int home = kingHomeSquare(side_);
         const int rookCode = pieceCode(side_, ROOK);
         const int enemySide = side_ ^ 1;
         if (from != home) continue;
-        if ((castling_ & (side_ == WHITE ? CASTLE_WHITE_KING_SIDE : CASTLE_BLACK_KING_SIDE)) && board_[home + 1] == 0 && board_[home + 2] == 0
+        if ((castling_ & kingSideCastlingRight(side_)) && board_[home + 1] == 0 && board_[home + 2] == 0
             && board_[home + 3] == rookCode && !isSquareAttacked(home + 1, enemySide) && !isSquareAttacked(home + 2, enemySide))
             moves.push_back({static_cast<std::uint8_t>(home), static_cast<std::uint8_t>(home + 2), 0, FLAG_CASTLE});
-        if ((castling_ & (side_ == WHITE ? CASTLE_WHITE_QUEEN_SIDE : CASTLE_BLACK_QUEEN_SIDE)) && board_[home - 1] == 0 && board_[home - 2] == 0 && board_[home - 3] == 0
+        if ((castling_ & queenSideCastlingRight(side_)) && board_[home - 1] == 0 && board_[home - 2] == 0 && board_[home - 3] == 0
             && board_[home - 4] == rookCode && !isSquareAttacked(home - 1, enemySide) && !isSquareAttacked(home - 2, enemySide))
             moves.push_back({static_cast<std::uint8_t>(home), static_cast<std::uint8_t>(home - 2), 0, FLAG_CASTLE});
     }
@@ -647,9 +658,7 @@ Position::Undo Position::makeMoveUnchecked(const Move& move, bool trackUndoToken
     }
 
     if (codeType(undo.movedPiece) == KING) {
-        const int sideCastling = side_ == WHITE
-            ? (CASTLE_WHITE_KING_SIDE | CASTLE_WHITE_QUEEN_SIDE)
-            : (CASTLE_BLACK_KING_SIDE | CASTLE_BLACK_QUEEN_SIDE);
+        const int sideCastling = castlingRightsForSide(side_);
         castling_ &= ~sideCastling;
     }
     if (from == 0 || to == 0) castling_ &= ~CASTLE_WHITE_QUEEN_SIDE;

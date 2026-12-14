@@ -113,6 +113,24 @@ int main() {
     expectPerft(engine, "Kiwipete", kiwipete, 2, 2039);
     expectPerft(engine, "Kiwipete", kiwipete, 3, 97862);
     expectPerft(engine, "Kiwipete", kiwipete, 4, 4085603);
+
+    const std::string initialBlackCastleFen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
+    const auto checkBlackCastle = [&](const std::string& uci, const std::string& expectedFen) {
+        Position blackCastle(initialBlackCastleFen);
+        bool parsed = false;
+        const Move castleMove = Position::parseUciMove(uci, blackCastle, &parsed);
+        if (!parsed) return false;
+        const auto undo = blackCastle.makeMove(castleMove);
+        const bool correctAfterCastle = blackCastle.fen() == expectedFen;
+        blackCastle.unmakeMove(castleMove, undo);
+        return correctAfterCastle && blackCastle.fen() == initialBlackCastleFen;
+    };
+    if (!checkBlackCastle("e8g8", "r4rk1/8/8/8/8/8/8/R3K2R w KQ - 1 2")
+        || !checkBlackCastle("e8c8", "2kr3r/8/8/8/8/8/8/R3K2R w KQ - 1 2")) {
+        std::cerr << "FAIL black king-side or queen-side castling make/unmake\n";
+        return 1;
+    }
+    std::cout << "PASS black king-side and queen-side castling make/unmake\n";
     expectPerft(engine, "position 3", position3, 4, 43238);
     expectPerft(engine, "position 4", position4, 3, 9467);
     expectPerft(engine, "position 5", position5, 3, 62379);
