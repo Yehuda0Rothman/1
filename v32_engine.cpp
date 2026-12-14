@@ -230,13 +230,11 @@ Bitboard slidingAttacks(int square, Bitboard occupied, bool diagonal, bool ortho
 }
 
 int promotionType(char c) {
-    switch (static_cast<char>(std::tolower(static_cast<unsigned char>(c)))) {
-        case 'q': return QUEEN + 1;
-        case 'r': return ROOK + 1;
-        case 'b': return BISHOP + 1;
-        case 'n': return KNIGHT + 1;
-        default: return 0;
-    }
+    const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto firstPromotion = PIECE_CHARS.begin() + KNIGHT;
+    const auto endPromotions = PIECE_CHARS.begin() + QUEEN + 1;
+    const auto found = std::find(firstPromotion, endPromotions, lower);
+    return found == endPromotions ? 0 : static_cast<int>(found - PIECE_CHARS.begin()) + 1;
 }
 
 bool parseInt(std::string_view text, int& value) {
