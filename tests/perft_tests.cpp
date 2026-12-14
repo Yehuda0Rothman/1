@@ -114,7 +114,7 @@ int main() {
     expectPerft(engine, "Kiwipete", kiwipete, 3, 97862);
     expectPerft(engine, "Kiwipete", kiwipete, 4, 4085603);
 
-    const initialBlackCastleFen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
+    const std::string initialBlackCastleFen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
     const checkBlackCastle = [&](const std::string& uci, const std::string& expectedFen) {
         Position blackCastle(initialBlackCastleFen);
         bool parsed = false;
@@ -127,7 +127,7 @@ int main() {
     };
     if (!checkBlackCastle("e8g8", "r4rk1/8/8/8/8/8/8/R3K2R w KQ - 1 2")
         || !checkBlackCastle("e8c8", "2kr3r/8/8/8/8/8/8/R3K2R w KQ - 1 2")) {
-        std::cerr << "FAIL black king-side or queen-side castling make/unmake\\n";
+        std::cerr << "FAIL black king-side or queen-side castling make/unmake\n";
         return 1;
     }
     std::cout << "PASS black king-side and queen-side castling make/unmake\\n";
