@@ -130,7 +130,7 @@ int main() {
         std::cerr << "FAIL black king-side or queen-side castling make/unmake\n";
         return 1;
     }
-    std::cout << "PASS black king-side and queen-side castling make/unmake\\n";
+    std::cout << "PASS black king-side and queen-side castling make/unmake\n";
     expectPerft(engine, "position 3", position3, 4, 43238);
     expectPerft(engine, "position 4", position4, 3, 9467);
     expectPerft(engine, "position 5", position5, 3, 62379);
