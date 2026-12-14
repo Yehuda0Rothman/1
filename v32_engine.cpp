@@ -1467,7 +1467,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
             triedCaptures[triedCaptureCount++] = move;
     }
     if (legalCount == 0) return check ? -MATE_SCORE + ply : 0;
-    const Bound bound = bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT);
+    const Bound bound = boundForScore(bestScore, originalAlpha, beta);
     if (!check && bound == EXACT && depth >= 2 && std::abs(bestScore) < MATE_SCORE_THRESHOLD)
         updateCorrectionHistory(position, rawStaticEval, bestScore, depth);
     storeTT(key, depth, bestScore, bound, bestMove, ply);
@@ -1502,7 +1502,7 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
         if (alpha >= beta) break;
     }
     storeTT(transpositionKey(position), depth, bestScore,
-            bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT), bestMove, 0);
+            boundForScore(bestScore, originalAlpha, beta), bestMove, 0);
     return bestScore;
 }
 
