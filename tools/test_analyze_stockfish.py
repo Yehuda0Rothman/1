@@ -10,8 +10,8 @@ import chess
 import chess.engine
 
 from analyze_stockfish import (
-    MATE_REVIEW_CLASSES, comparison_cp_loss, classify, deep_review,
-    format_eval, pv_san, split_score, summarize_player_rows,
+    MATE_REVIEW_CLASSES, comparison_cp_loss, classify, configured_stockfish_engine,
+    deep_review, format_eval, pv_san, split_score, summarize_player_rows,
 )
 from review_stockfish_transitions import (
     assess, load_review_inputs, review_candidates,
@@ -75,6 +75,36 @@ class UnreviewedLossSelectionTests(unittest.TestCase):
         )
 
 
+class StockfishEngineLifecycleTests(unittest.TestCase):
+    def test_configures_engine_and_quits_after_normal_use(self):
+        engine = Mock()
+
+        with patch(
+            "analyze_stockfish.chess.engine.SimpleEngine.popen_uci",
+            return_value=engine,
+        ) as popen:
+            with configured_stockfish_engine(Path("stockfish"), 3, 768) as opened:
+                self.assertIs(opened, engine)
+
+        popen.assert_called_once()
+        engine.configure.assert_called_once_with({"Threads": 3, "Hash": 768})
+        engine.quit.assert_called_once_with()
+
+    def test_quits_engine_when_configuration_fails(self):
+        engine = Mock()
+        engine.configure.side_effect = RuntimeError("invalid engine option")
+
+        with patch(
+            "analyze_stockfish.chess.engine.SimpleEngine.popen_uci",
+            return_value=engine,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "invalid engine option"):
+                with configured_stockfish_engine(Path("stockfish"), 2, 512):
+                    self.fail("the context should not yield when configuration fails")
+
+        engine.quit.assert_called_once_with()
+
+
 class ReviewCandidateTests(unittest.TestCase):
     def test_shared_review_uses_same_root_and_classifies_cp_loss(self):
         board = chess.Board()
@@ -95,7 +125,7 @@ class ReviewCandidateTests(unittest.TestCase):
         }
 
         with patch(
-            "review_stockfish_transitions.chess.engine.SimpleEngine.popen_uci",
+            "analyze_stockfish.chess.engine.SimpleEngine.popen_uci",
             return_value=engine,
         ) as popen:
             name, results = review_candidates(Path("stockfish"), [row], 20, 2, 512)

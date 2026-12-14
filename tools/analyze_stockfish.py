@@ -2,6 +2,7 @@
 """Stockfish analysis of played positions; mate scores stay separate from centipawns."""
 from __future__ import annotations
 import argparse, csv, statistics
+from contextlib import contextmanager
 from collections import defaultdict
 from pathlib import Path
 import chess, chess.engine, chess.pgn
@@ -17,6 +18,17 @@ MATE_REVIEW_CLASSES = frozenset({
     "mate_swing",
     "mate_found_after_best_move",
 })
+
+
+@contextmanager
+def configured_stockfish_engine(engine_path, threads, hash_mb):
+    """Open Stockfish with the shared settings and always close the process."""
+    engine = chess.engine.SimpleEngine.popen_uci(str(engine_path.resolve()), timeout=600)
+    try:
+        engine.configure({"Threads": threads, "Hash": hash_mb})
+        yield engine
+    finally:
+        engine.quit()
 
 
 def split_score(pov_score, color):
@@ -147,10 +159,8 @@ def main():
     p.add_argument("--review-top",type=int,default=30); a=p.parse_args()
     a.output.mkdir(parents=True,exist_ok=True)
     moves=[]; game_rows=[]; player_rows=defaultdict(list); games=0
-    engine=chess.engine.SimpleEngine.popen_uci(str(a.engine.resolve()),timeout=600)
-    try:
-        engine.configure({"Threads":a.threads,"Hash":a.hash})
-        # Save metadata before engine.quit(), otherwise engine.id raises EngineTerminatedError.
+    with configured_stockfish_engine(a.engine, a.threads, a.hash) as engine:
+        # Save metadata before leaving the context, otherwise engine.id raises EngineTerminatedError.
         engine_name=engine.id.get("name","Stockfish")
         print(f"Engine: {engine_name}; depth={a.depth}; threads={a.threads}; hash={a.hash} MB",flush=True)
         with a.pgn.open(encoding="utf-8") as f:
@@ -202,8 +212,6 @@ def main():
                     })
                 if games%5==0: print(f"Analyzed {games}/40 games ({len(moves)} plies)",flush=True)
         reviewed=deep_review(engine,moves,a.review_depth,a.review_top)
-    finally:
-        engine.quit()
     write_csv(a.output/"moves.csv",moves); write_csv(a.output/"game-player-summary.csv",game_rows)
     write_csv(a.output/"critical-move-review.csv",reviewed)
     agg = [
