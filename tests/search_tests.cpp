@@ -15,6 +15,15 @@ struct EngineTestAccess {
         Engine::SearchHistoryContext previous{};
         return engine.negamax(position, 1, -INF_SCORE, INF_SCORE, ply, false, 0, previous);
     }
+    static int quiescenceScoreAtPlyLimit(Engine& engine, Position& position, int ply) {
+        return engine.quiescence(position, -INF_SCORE, INF_SCORE, ply, 0);
+    }
+    static int quiescenceScoreAtQDepthLimit(Engine& engine, Position& position) {
+        return engine.quiescence(position, -INF_SCORE, INF_SCORE, 0, MAX_PLY);
+    }
+    static int staticEvaluation(Engine& engine, const Position& position) {
+        return engine.evaluate(position);
+    }
 };
 } // namespace v32
 
@@ -38,7 +47,23 @@ int main() {
                   << " stalemate=" << stalemateAtLimit << '\n';
         return 1;
     }
-    std::cout << "PASS mate and stalemate scoring at maximum search ply\n";
+    const int qMateAtLimit = EngineTestAccess::quiescenceScoreAtPlyLimit(
+        engine, maximumPlyMate, MAX_PLY - 1);
+    const int qStalemateAtLimit = EngineTestAccess::quiescenceScoreAtPlyLimit(
+        engine, maximumPlyStalemate, MAX_PLY - 1);
+    if (qMateAtLimit != mateAtLimit || qStalemateAtLimit != stalemateAtLimit) {
+        std::cerr << "FAIL quiescence maximum-ply terminal scoring: mate=" << qMateAtLimit
+                  << " stalemate=" << qStalemateAtLimit << '\n';
+        return 1;
+    }
+    Position qDepthBoundary;
+    const int expectedQDepthScore = EngineTestAccess::staticEvaluation(engine, qDepthBoundary);
+    const int actualQDepthScore = EngineTestAccess::quiescenceScoreAtQDepthLimit(engine, qDepthBoundary);
+    if (actualQDepthScore != expectedQDepthScore) {
+        std::cerr << "FAIL quiescence-depth cap did not return static evaluation\n";
+        return 1;
+    }
+    std::cout << "PASS mate/stalemate at maximum ply and quiescence depth cap\n";
     Engine warmedEngine(16);
     Engine freshEngine(16);
     SearchLimits warmupLimits;

@@ -1264,6 +1264,11 @@ void Engine::orderMoves(const Position& position, std::vector<Move>& moves, cons
         });
     for (std::size_t i = 0; i < moves.size(); ++i) moves[i] = scored[i].move;
 }
+int Engine::scoreAtSearchLimit(Position& position, bool inCheck, int ply) const {
+    if (!hasLegalMove(position)) return inCheck ? -MATE_SCORE + ply : 0;
+    return evaluate(position);
+}
+
 int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPly) {
     ++nodes_;
     checkStop();
@@ -1272,10 +1277,8 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
     // A quiescence-depth cap may stop quiet positions, but never a checked side:
     // evaluating while in check would let the search stand pat without making an evasion.
-    if (ply >= MAX_PLY - 1 || (qPly >= MAX_QUIESCENCE_PLY && !check)) {
-        if (!hasLegalMove(position)) return check ? -MATE_SCORE + ply : 0;
-        return evaluate(position);
-    }
+    if (ply >= MAX_PLY - 1 || (qPly >= MAX_QUIESCENCE_PLY && !check))
+        return scoreAtSearchLimit(position, check, ply);
 
     int best = check ? -INF_SCORE : correctedEvaluation(position, evaluate(position));
     if (!check) {
@@ -1316,10 +1319,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     const bool check = position.inCheck(position.side_);
     int drawOrMateScore;
     if (getDrawOrMateScore(position, check, ply, drawOrMateScore)) return drawOrMateScore;
-    if (ply >= MAX_PLY - 1) {
-        if (!hasLegalMove(position)) return check ? -MATE_SCORE + ply : 0;
-        return evaluate(position);
-    }
+    if (ply >= MAX_PLY - 1) return scoreAtSearchLimit(position, check, ply);
     // Allow one check extension in a consecutive checking sequence, then reset after a quiet node.
     int childExtensionBudget = check ? checkExtensionBudget : 1;
     if (check && depth > 0 && childExtensionBudget > 0) {
