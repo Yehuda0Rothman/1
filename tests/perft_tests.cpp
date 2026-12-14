@@ -131,7 +131,34 @@ int main() {
         return 1;
     }
     std::cout << "PASS black king-side and queen-side castling make/unmake\n";
-    expectPerft(engine, "position 3", position3, 4, 43238);
+
+    const auto checkCastlingRightsAfterMove = [](
+        const std::string& startFen, const std::string& uci, const std::string& expectedFen) {
+        Position board(startFen);
+        bool parsed = false;
+        const Move move = Position::parseUciMove(uci, board, &parsed);
+        if (!parsed || !board.isLegalMove(move)) return false;
+        const auto undo = board.makeMove(move);
+        const bool expected = board.fen() == expectedFen;
+        board.unmakeMove(move, undo);
+        return expected && board.fen() == startFen;
+    };
+    const std::string allCastlingRightsWhite = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+    const std::string allCastlingRightsBlack = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
+    if (!checkCastlingRightsAfterMove(
+            allCastlingRightsWhite, "a1a2", "r3k2r/8/8/8/8/8/R7/4K2R b Kkq - 1 1")
+        || !checkCastlingRightsAfterMove(
+            allCastlingRightsWhite, "h1h2", "r3k2r/8/8/8/8/8/7R/R3K3 b Qkq - 1 1")
+        || !checkCastlingRightsAfterMove(
+            allCastlingRightsBlack, "a8a7", "4k2r/r7/8/8/8/8/8/R3K2R w KQk - 1 2")
+        || !checkCastlingRightsAfterMove(
+            allCastlingRightsBlack, "h8h7", "r3k3/7r/8/8/8/8/8/R3K2R w KQq - 1 2")
+        || !checkCastlingRightsAfterMove(
+            allCastlingRightsWhite, "a1a8", "R3k2r/8/8/8/8/8/8/4K2R b Kk - 0 1")) {
+        std::cerr << "FAIL castling rights were not cleared for a rook-corner move/capture\\n";
+        return 1;
+    }
+    std::cout << "PASS moving/capturing on all rook corners clears only the matching castling rights\\n";expectPerft(engine, "position 3", position3, 4, 43238);
     expectPerft(engine, "position 4", position4, 3, 9467);
     expectPerft(engine, "position 5", position5, 3, 62379);
     expectPerft(engine, "position 6", position6, 3, 89890);
