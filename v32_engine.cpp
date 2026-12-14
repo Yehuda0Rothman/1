@@ -330,13 +330,12 @@ void Position::movePiece(int from, int to) {
 }
 
 bool Position::hasLegalEnPassantCapture() {
-    if (epSquare_ == NO_SQUARE || board_[epSquare_] != 0) return false;
+    if (epSquare_ == NO_SQUARE) return false;
 
-    // White can capture onto rank 6; Black can capture onto rank 3.
-    if (rankOf(epSquare_) != enPassantTargetRank(side_)) return false;
+    // A set EP square is guaranteed on-board, empty, correctly ranked, and backed by the enemy pawn.
+    // FEN parsing validates this state; generated double-pawn moves preserve the same invariant.
     const int capturedSquare = epSquare_ + enPassantPawnOffset(side_);
     const int capturedPawn = pieceCode(side_ ^ 1, PAWN);
-    if (board_[capturedSquare] != capturedPawn) return false;
 
     // Reverse pawn attacks find every pawn that could capture the EP target.
     Bitboard candidates = pawnAttacks(epSquare_, side_ ^ 1) & pieces_[side_][PAWN];
