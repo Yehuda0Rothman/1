@@ -187,6 +187,11 @@ private:
     static constexpr int LOW_PLY_HISTORY_SIZE = 5;
     static constexpr std::array<int, 3> CONTINUATION_DISTANCES{0, 1, 3};
     enum Bound : std::uint8_t { EXACT = 1, LOWER = 2, UPPER = 3 };
+    static constexpr Bound boundForScore(int score, int alpha, int beta) {
+        if (score <= alpha) return UPPER;
+        if (score >= beta) return LOWER;
+        return EXACT;
+    }
     struct TTEntry {
         std::uint64_t key = 0;
         Move move{};
