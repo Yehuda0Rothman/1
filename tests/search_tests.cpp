@@ -15,6 +15,15 @@ struct EngineTestAccess {
         Engine::SearchHistoryContext previous{};
         return engine.negamax(position, 1, -INF_SCORE, INF_SCORE, ply, false, 0, previous);
     }
+    static bool classifiesAsUpper(int score, int alpha, int beta) {
+        return Engine::boundForScore(score, alpha, beta) == Engine::UPPER;
+    }
+    static bool classifiesAsLower(int score, int alpha, int beta) {
+        return Engine::boundForScore(score, alpha, beta) == Engine::LOWER;
+    }
+    static bool classifiesAsExact(int score, int alpha, int beta) {
+        return Engine::boundForScore(score, alpha, beta) == Engine::EXACT;
+    }
     static int quiescenceScoreAtPlyLimit(Engine& engine, Position& position, int ply) {
         return engine.quiescence(position, -INF_SCORE, INF_SCORE, ply, 0);
     }
@@ -28,6 +37,15 @@ struct EngineTestAccess {
 } // namespace v32
 
 int main() {
+    if (!EngineTestAccess::classifiesAsUpper(99, 100, 200)
+        || !EngineTestAccess::classifiesAsUpper(100, 100, 200)
+        || !EngineTestAccess::classifiesAsLower(201, 100, 200)
+        || !EngineTestAccess::classifiesAsLower(200, 100, 200)
+        || !EngineTestAccess::classifiesAsExact(150, 100, 200)) {
+        std::cerr << "FAIL transposition bound classification at alpha/beta boundaries\n";
+        return 1;
+    }
+    std::cout << "PASS transposition bound classification (UPPER/LOWER/EXACT)\n";
     if (!Move{}.isNull() || Move{0, 0, KNIGHT + 1, 0}.isNull()) {
         std::cerr << "FAIL Move::isNull misclassified a malformed promotion move" << std::endl;
         return 1;
