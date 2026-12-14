@@ -191,7 +191,7 @@ int main() {
     constexpr int promotionTypes[] = {QUEEN + 1, ROOK + 1, BISHOP + 1, KNIGHT + 1};
     Position promotion("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
     Position blackPromotion("4k3/8/8/8/8/8/p7/4K3 b - - 0 1");
-    for (std::size_t i = 0; i < std::size(promotionSuffixes); ++i) {
+    for (std::size_t i = 0; i < 4; ++i) {
         const char suffix = promotionSuffixes[i];
         const int expectedType = promotionTypes[i];
 
