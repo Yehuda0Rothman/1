@@ -147,7 +147,7 @@ struct AttackTables {
                 if (onBoard(kingFile, kingRank)) king[square] |= bit(kingRank * 8 + kingFile);
             }
             for (int side = WHITE; side <= BLACK; ++side) {
-                const int pawnRank = rank + (side == WHITE ? 1 : -1);
+                const int pawnRank = rank + sideSign(side);
                 if (pawnRank < 0 || pawnRank >= 8) continue;
                 for (int df : {-1, 1}) {
                     const int pawnFile = file + df;
@@ -534,9 +534,8 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
     Bitboard pawns = pieces_[side_][PAWN];
     while (pawns) {
         const int from = popLsb(pawns);
-        const int step = side_ == WHITE ? 8 : -8;
+        const int step = sideSign(side_) * 8;
         const int promotionRank = promotionRankForSide(side_);
-        const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
         if (to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
             if (rankOf(to) == promotionRank) {
@@ -545,7 +544,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
             } else if (!capturesOnly) {
                 moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, 0});
                 const int to2 = from + step * 2;
-                if (rankOf(from) == startRank && !(occ & bit(to2)))
+                if (relativeRankForSide(rankOf(from), side_) == 1 && !(occ & bit(to2)))
                     moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to2), 0, FLAG_DOUBLE_PAWN});
             }
         }
@@ -633,7 +632,7 @@ Position::Undo Position::makeMoveUnchecked(const Move& move, bool trackUndoToken
     epSquare_ = NO_SQUARE;
 
     int capturedSquare = to;
-    if (move.flags & FLAG_EN_PASSANT) capturedSquare = to + (side_ == WHITE ? -8 : 8);
+    if (move.flags & FLAG_EN_PASSANT) capturedSquare = to + enPassantPawnOffset(side_);
     undo.capturedSquare = capturedSquare;
     undo.capturedPiece = board_[capturedSquare];
     if (undo.capturedPiece) removePiece(capturedSquare);
@@ -1090,8 +1089,7 @@ int Engine::evaluate(const Position& position) const {
             while (enemy) {
                 const int enemySquare = popLsb(enemy);
                 if (std::abs(file - fileOf(enemySquare)) <= 1
-                    && (side == WHITE ? rankOf(enemySquare) > rank
-                                      : rankOf(enemySquare) < rank)) {
+                    && relativeRankForSide(rankOf(enemySquare), side) > relativeRank) {
                     passed = false;
                     break;
                 }
