@@ -55,8 +55,10 @@ constexpr std::array<int, 4> BISHOP_DR{-1, -1, 1, 1};
 constexpr std::array<int, 4> ROOK_DF{-1, 1, 0, 0};
 constexpr std::array<int, 4> ROOK_DR{0, 0, -1, 1};
 
+constexpr bool isBishopDirection(int direction) { return direction < 4; }
+
 constexpr std::pair<int, int> slidingDirectionDelta(int direction) {
-    if (direction < 4) return {BISHOP_DF[direction], BISHOP_DR[direction]};
+    if (isBishopDirection(direction)) return {BISHOP_DF[direction], BISHOP_DR[direction]};
     const int rookDirection = direction - 4;
     return {ROOK_DF[rookDirection], ROOK_DR[rookDirection]};
 }
@@ -203,7 +205,7 @@ Bitboard pawnAttacks(int square, int side) { return ATTACKS.pawn[side][square]; 
 Bitboard slidingAttacks(int square, Bitboard occupied, bool diagonal, bool orthogonal) {
     Bitboard result = 0;
     for (int direction = 0; direction < 8; ++direction) {
-        const bool isDiagonal = direction < 4;
+        const bool isDiagonal = isBishopDirection(direction);
         if ((isDiagonal && !diagonal) || (!isDiagonal && !orthogonal)) continue;
         Bitboard ray = ATTACKS.rays[square][direction];
         const Bitboard blockers = ray & occupied;
@@ -1128,7 +1130,7 @@ int Engine::evaluate(const Position& position) const {
             if (count > 1) score -= sideSign(side) * (count - 1) * 12;
         }
     }
-    return position.side_ == WHITE ? score : -score;
+    return sideSign(position.side_) * score;
 }
 
 void Engine::updateHistoryValue(std::int16_t& value, int bonus) {
