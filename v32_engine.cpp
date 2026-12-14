@@ -54,6 +54,14 @@ constexpr std::array<int, 4> BISHOP_DF{-1, 1, -1, 1};
 constexpr std::array<int, 4> BISHOP_DR{-1, -1, 1, 1};
 constexpr std::array<int, 4> ROOK_DF{-1, 1, 0, 0};
 constexpr std::array<int, 4> ROOK_DR{0, 0, -1, 1};
+
+constexpr bool isBishopDirection(int direction) { return direction < 4; }
+
+constexpr std::pair<int, int> slidingDirectionDelta(int direction) {
+    if (isBishopDirection(direction)) return {BISHOP_DF[direction], BISHOP_DR[direction]};
+    const int rookDirection = direction - 4;
+    return {ROOK_DF[rookDirection], ROOK_DR[rookDirection]};
+}
 constexpr std::array<char, PIECE_TYPE_COUNT> PIECE_CHARS{'p', 'n', 'b', 'r', 'q', 'k'};
 constexpr std::string_view START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -175,9 +183,7 @@ struct AttackTables {
                 }
             }
             for (int direction = 0; direction < 8; ++direction) {
-                const bool diagonal = direction < 4;
-                const int df = diagonal ? BISHOP_DF[direction] : ROOK_DF[direction - 4];
-                const int dr = diagonal ? BISHOP_DR[direction] : ROOK_DR[direction - 4];
+                const auto [df, dr] = slidingDirectionDelta(direction);
                 int rayFile = file + df;
                 int rayRank = rank + dr;
                 while (onBoard(rayFile, rayRank)) {
@@ -199,13 +205,12 @@ Bitboard pawnAttacks(int square, int side) { return ATTACKS.pawn[side][square]; 
 Bitboard slidingAttacks(int square, Bitboard occupied, bool diagonal, bool orthogonal) {
     Bitboard result = 0;
     for (int direction = 0; direction < 8; ++direction) {
-        const bool isDiagonal = direction < 4;
+        const bool isDiagonal = isBishopDirection(direction);
         if ((isDiagonal && !diagonal) || (!isDiagonal && !orthogonal)) continue;
         Bitboard ray = ATTACKS.rays[square][direction];
         const Bitboard blockers = ray & occupied;
         if (blockers) {
-            const int df = isDiagonal ? BISHOP_DF[direction] : ROOK_DF[direction - 4];
-            const int dr = isDiagonal ? BISHOP_DR[direction] : ROOK_DR[direction - 4];
+            const auto [df, dr] = slidingDirectionDelta(direction);
             const int step = dr * 8 + df;
             const int nearest = step > 0
                 ? static_cast<int>(std::countr_zero(blockers))
@@ -1125,7 +1130,7 @@ int Engine::evaluate(const Position& position) const {
             if (count > 1) score -= sideSign(side) * (count - 1) * 12;
         }
     }
-    return position.side_ == WHITE ? score : -score;
+    return sideSign(position.side_) * score;
 }
 
 void Engine::updateHistoryValue(std::int16_t& value, int bonus) {
