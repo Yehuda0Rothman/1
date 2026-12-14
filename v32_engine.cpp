@@ -536,7 +536,6 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int from = popLsb(pawns);
         const int step = sideSign(side_) * 8;
         const int promotionRank = promotionRankForSide(side_);
-        const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
         if (to >= 0 && to < BOARD_SQUARE_COUNT && !(occ & bit(to))) {
             if (rankOf(to) == promotionRank) {
@@ -545,7 +544,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
             } else if (!capturesOnly) {
                 moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, 0});
                 const int to2 = from + step * 2;
-                if (rankOf(from) == startRank && !(occ & bit(to2)))
+                if (relativeRankForSide(rankOf(from), side_) == 1 && !(occ & bit(to2)))
                     moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to2), 0, FLAG_DOUBLE_PAWN});
             }
         }
