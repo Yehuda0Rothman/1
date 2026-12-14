@@ -6,8 +6,8 @@ from pathlib import Path
 import chess, chess.engine
 from analyze_stockfish import (
     BETTER_MOVE_THRESHOLD_CP, BLUNDER_THRESHOLD_CP, INACCURACY_THRESHOLD_CP,
-    MATE_REVIEW_CLASSES, MISTAKE_THRESHOLD_CP, format_eval, pv_san,
-    review_position, write_csv,
+    MATE_REVIEW_CLASSES, MISTAKE_THRESHOLD_CP, configured_stockfish_engine,
+    format_eval, pv_san, review_position, write_csv,
 )
 
 
@@ -76,10 +76,8 @@ def write_assessment_table(output, results):
 
 def review_candidates(engine_path, candidates, depth, threads, hash_mb,
                       progress_field="ply", start_message=""):
-    engine = chess.engine.SimpleEngine.popen_uci(str(engine_path.resolve()), timeout=600)
     results = []
-    try:
-        engine.configure({"Threads": threads, "Hash": hash_mb})
+    with configured_stockfish_engine(engine_path, threads, hash_mb) as engine:
         engine_name = engine.id.get("name", "Stockfish")
         print(f"{engine_name}: {start_message}", flush=True)
         for index, row in enumerate(candidates, 1):
@@ -122,8 +120,6 @@ def review_candidates(engine_path, candidates, depth, threads, hash_mb,
                 f"{progress_field} {row[progress_field]} -> {results[-1]['assessment']}",
                 flush=True,
             )
-    finally:
-        engine.quit()
     return engine_name, results
 
 
