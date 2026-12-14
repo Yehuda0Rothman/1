@@ -54,6 +54,12 @@ constexpr std::array<int, 4> BISHOP_DF{-1, 1, -1, 1};
 constexpr std::array<int, 4> BISHOP_DR{-1, -1, 1, 1};
 constexpr std::array<int, 4> ROOK_DF{-1, 1, 0, 0};
 constexpr std::array<int, 4> ROOK_DR{0, 0, -1, 1};
+
+constexpr std::pair<int, int> slidingDirectionDelta(int direction) {
+    if (direction < 4) return {BISHOP_DF[direction], BISHOP_DR[direction]};
+    const int rookDirection = direction - 4;
+    return {ROOK_DF[rookDirection], ROOK_DR[rookDirection]};
+}
 constexpr std::array<char, PIECE_TYPE_COUNT> PIECE_CHARS{'p', 'n', 'b', 'r', 'q', 'k'};
 constexpr std::string_view START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -175,9 +181,7 @@ struct AttackTables {
                 }
             }
             for (int direction = 0; direction < 8; ++direction) {
-                const bool diagonal = direction < 4;
-                const int df = diagonal ? BISHOP_DF[direction] : ROOK_DF[direction - 4];
-                const int dr = diagonal ? BISHOP_DR[direction] : ROOK_DR[direction - 4];
+                const auto [df, dr] = slidingDirectionDelta(direction);
                 int rayFile = file + df;
                 int rayRank = rank + dr;
                 while (onBoard(rayFile, rayRank)) {
@@ -204,8 +208,7 @@ Bitboard slidingAttacks(int square, Bitboard occupied, bool diagonal, bool ortho
         Bitboard ray = ATTACKS.rays[square][direction];
         const Bitboard blockers = ray & occupied;
         if (blockers) {
-            const int df = isDiagonal ? BISHOP_DF[direction] : ROOK_DF[direction - 4];
-            const int dr = isDiagonal ? BISHOP_DR[direction] : ROOK_DR[direction - 4];
+            const auto [df, dr] = slidingDirectionDelta(direction);
             const int step = dr * 8 + df;
             const int nearest = step > 0
                 ? static_cast<int>(std::countr_zero(blockers))
