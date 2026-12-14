@@ -37,6 +37,15 @@ constexpr int queenSideCastlingRight(int side) {
 constexpr int castlingRightsForSide(int side) {
     return kingSideCastlingRight(side) | queenSideCastlingRight(side);
 }
+constexpr int castlingRightForRookCorner(int square) {
+    switch (square) {
+        case 0: return CASTLE_WHITE_QUEEN_SIDE;
+        case 7: return CASTLE_WHITE_KING_SIDE;
+        case 56: return CASTLE_BLACK_QUEEN_SIDE;
+        case 63: return CASTLE_BLACK_KING_SIDE;
+        default: return 0;
+    }
+}
 constexpr std::array<int, 8> KNIGHT_DF{-2, -2, -1, -1, 1, 1, 2, 2};
 constexpr std::array<int, 8> KNIGHT_DR{-1, 1, -2, 2, -2, 2, -1, 1};
 constexpr std::array<int, 8> KING_DF{-1, 0, 1, -1, 1, -1, 0, 1};
@@ -661,10 +670,8 @@ Position::Undo Position::makeMoveUnchecked(const Move& move, bool trackUndoToken
         const int sideCastling = castlingRightsForSide(side_);
         castling_ &= ~sideCastling;
     }
-    if (from == 0 || to == 0) castling_ &= ~CASTLE_WHITE_QUEEN_SIDE;
-    if (from == 7 || to == 7) castling_ &= ~CASTLE_WHITE_KING_SIDE;
-    if (from == 56 || to == 56) castling_ &= ~CASTLE_BLACK_QUEEN_SIDE;
-    if (from == 63 || to == 63) castling_ &= ~CASTLE_BLACK_KING_SIDE;
+    castling_ &= ~castlingRightForRookCorner(from);
+    castling_ &= ~castlingRightForRookCorner(to);
 
     if (move.flags & FLAG_DOUBLE_PAWN) epSquare_ = (from + to) / 2;
     if (codeType(undo.movedPiece) == PAWN || undo.capturedPiece) halfmove_ = 0;
