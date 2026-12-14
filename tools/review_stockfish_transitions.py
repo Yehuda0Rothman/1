@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, csv
 from pathlib import Path
-import chess, chess.engine
+import chess
 from analyze_stockfish import (
     BETTER_MOVE_THRESHOLD_CP, BLUNDER_THRESHOLD_CP, INACCURACY_THRESHOLD_CP,
     MATE_REVIEW_CLASSES, MISTAKE_THRESHOLD_CP, configured_stockfish_engine,
