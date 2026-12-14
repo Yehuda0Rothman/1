@@ -67,6 +67,10 @@ const ZobristKeys Z{};
 inline Bitboard bit(int square) { return 1ULL << square; }
 inline int fileOf(int square) { return square & 7; }
 inline int rankOf(int square) { return square >> 3; }
+constexpr int sideSign(int side) { return side == WHITE ? 1 : -1; }
+constexpr int relativeRankForSide(int rank, int side) {
+    return side == WHITE ? rank : 7 - rank;
+}
 inline int pieceCode(int side, int type) { return side * PIECE_TYPE_COUNT + type + 1; }
 constexpr int enPassantTargetRank(int side) { return side == WHITE ? 5 : 2; }
 constexpr int enPassantPawnOffset(int side) { return side == WHITE ? -8 : 8; }
@@ -1028,14 +1032,14 @@ int Engine::evaluate(const Position& position) const {
             phase += phaseValue[type] * std::popcount(position.pieces_[side][type]);
 
     for (int side = 0; side < 2; ++side) {
-        const int sign = side == WHITE ? 1 : -1;
+        const int sign = sideSign(side);
         for (int type = PAWN; type <= KING; ++type) {
             Bitboard pieces = position.pieces_[side][type];
             while (pieces) {
                 const int square = popLsb(pieces);
                 const int file = fileOf(square);
                 const int rank = rankOf(square);
-                const int relativeRank = side == WHITE ? rank : 7 - rank;
+                const int relativeRank = relativeRankForSide(rank, side);
                 const int centerDistance = std::abs(file * 2 - 7) + std::abs(rank * 2 - 7);
                 score += sign * VALUE[type];
                 switch (type) {
@@ -1067,7 +1071,7 @@ int Engine::evaluate(const Position& position) const {
     constexpr std::array<int, 8> PASSED_PAWN_BONUS{0, 0, 8, 16, 28, 45, 70, 110};
     constexpr Bitboard FILE_A = 0x0101010101010101ULL;
     for (int side = WHITE; side <= BLACK; ++side) {
-        const int sign = side == WHITE ? 1 : -1;
+        const int sign = sideSign(side);
         const Bitboard ownPawns = position.pieces_[side][PAWN];
         const Bitboard enemyPawns = position.pieces_[side ^ 1][PAWN];
         Bitboard pawns = ownPawns;
@@ -1075,7 +1079,7 @@ int Engine::evaluate(const Position& position) const {
             const int square = popLsb(pawns);
             const int file = fileOf(square);
             const int rank = rankOf(square);
-            const int relativeRank = side == WHITE ? rank : 7 - rank;
+            const int relativeRank = relativeRankForSide(rank, side);
 
             const Bitboard adjacentFiles =
                 (file > 0 ? FILE_A << (file - 1) : 0)
@@ -1105,7 +1109,7 @@ int Engine::evaluate(const Position& position) const {
         const Bitboard fileMask = FILE_A << file;
         for (int side = WHITE; side <= BLACK; ++side) {
             const int count = std::popcount(position.pieces_[side][PAWN] & fileMask);
-            if (count > 1) score += (side == WHITE ? -1 : 1) * (count - 1) * 12;
+            if (count > 1) score -= sideSign(side) * (count - 1) * 12;
         }
     }
     return position.side_ == WHITE ? score : -score;
