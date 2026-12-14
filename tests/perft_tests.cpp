@@ -103,6 +103,13 @@ int main() {
     const std::string position5 = "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8";
     const std::string position6 = "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10";
 
+    Position shuffledCastlingOrder("r3k2r/8/8/8/8/8/8/R3K2R w qkQK - 0 1");
+    if (shuffledCastlingOrder.fen() != "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1") {
+        std::cerr << "FAIL FEN castling rights were not serialized in canonical KQkq order\n";
+        return 1;
+    }
+    std::cout << "PASS FEN castling symbols share one canonical parse/output mapping\n";
+
     Engine engine(1);
     expectPerft(engine, "start position", start, 1, 20);
     expectPerft(engine, "start position", start, 2, 400);

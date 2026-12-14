@@ -26,6 +26,12 @@ constexpr int CASTLE_WHITE_KING_SIDE = 1;
 constexpr int CASTLE_WHITE_QUEEN_SIDE = 2;
 constexpr int CASTLE_BLACK_KING_SIDE = 4;
 constexpr int CASTLE_BLACK_QUEEN_SIDE = 8;
+constexpr std::array<std::pair<char, int>, 4> CASTLING_SYMBOLS{{
+    {'K', CASTLE_WHITE_KING_SIDE},
+    {'Q', CASTLE_WHITE_QUEEN_SIDE},
+    {'k', CASTLE_BLACK_KING_SIDE},
+    {'q', CASTLE_BLACK_QUEEN_SIDE}
+}};
 
 constexpr int kingHomeSquare(int side) { return side == WHITE ? 4 : 60; }
 constexpr int kingSideCastlingRight(int side) {
@@ -448,14 +454,10 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     castling_ = 0;
     if (castling != "-") {
         for (char c : castling) {
-            int right = 0;
-            switch (c) {
-                case 'K': right = CASTLE_WHITE_KING_SIDE; break;
-                case 'Q': right = CASTLE_WHITE_QUEEN_SIDE; break;
-                case 'k': right = CASTLE_BLACK_KING_SIDE; break;
-                case 'q': right = CASTLE_BLACK_QUEEN_SIDE; break;
-                default: return fail("Invalid castling field in FEN");
-            }
+            const auto found = std::find_if(CASTLING_SYMBOLS.begin(), CASTLING_SYMBOLS.end(),
+                [c](const auto& entry) { return entry.first == c; });
+            if (found == CASTLING_SYMBOLS.end()) return fail("Invalid castling field in FEN");
+            const int right = found->second;
             if (castling_ & right) return fail("Duplicate castling right in FEN");
             castling_ |= right;
         }
@@ -506,10 +508,8 @@ std::string Position::fen() const {
     out << (side_ == WHITE ? " w " : " b ");
     if (!castling_) out << '-';
     else {
-        if (castling_ & CASTLE_WHITE_KING_SIDE) out << 'K';
-        if (castling_ & CASTLE_WHITE_QUEEN_SIDE) out << 'Q';
-        if (castling_ & CASTLE_BLACK_KING_SIDE) out << 'k';
-        if (castling_ & CASTLE_BLACK_QUEEN_SIDE) out << 'q';
+        for (const auto& [symbol, right] : CASTLING_SYMBOLS)
+            if (castling_ & right) out << symbol;
     }
     out << ' ' << (epSquare_ == NO_SQUARE ? "-" : squareName(epSquare_))
         << ' ' << halfmove_ << ' ' << fullmove_;
