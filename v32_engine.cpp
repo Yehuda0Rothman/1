@@ -1089,8 +1089,7 @@ int Engine::evaluate(const Position& position) const {
             while (enemy) {
                 const int enemySquare = popLsb(enemy);
                 if (std::abs(file - fileOf(enemySquare)) <= 1
-                    && (side == WHITE ? rankOf(enemySquare) > rank
-                                      : rankOf(enemySquare) < rank)) {
+                    && relativeRankForSide(rankOf(enemySquare), side) > relativeRank) {
                     passed = false;
                     break;
                 }
