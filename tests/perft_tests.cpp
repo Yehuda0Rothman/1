@@ -187,23 +187,42 @@ int main() {
         return 1;
     }
 
+    constexpr char promotionSuffixes[] = {'q', 'r', 'b', 'n'};
+    constexpr int promotionTypes[] = {QUEEN + 1, ROOK + 1, BISHOP + 1, KNIGHT + 1};
     Position promotion("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
-    bool promotionParsed = false;
-    const Move promotionMove = Position::parseUciMove("a7a8q", promotion, &promotionParsed);
-    if (!promotionParsed || promotionMove.promotion != QUEEN + 1
-        || Position::moveToUci(promotionMove) != "a7a8q") {
-        std::cerr << "FAIL UCI parser rejected or misformatted a valid promotion\n";
-        return 1;
-    }
+    Position blackPromotion("4k3/8/8/8/8/8/p7/4K3 b - - 0 1");
+    for (std::size_t i = 0; i < std::size(promotionSuffixes); ++i) {
+        const char suffix = promotionSuffixes[i];
+        const int expectedType = promotionTypes[i];
 
-    Position blackPromotion("4k3/8/8/8/8/8/6p1/4K2R b - - 0 1");
-    bool blackPromotionParsed = false;
-    const Move blackPromotionMove = Position::parseUciMove("g2h1q", blackPromotion, &blackPromotionParsed);
-    if (!blackPromotionParsed || blackPromotionMove.promotion != QUEEN + 1
-        || Position::moveToUci(blackPromotionMove) != "g2h1q") {
-        std::cerr << "FAIL UCI parser rejected or misformatted a valid Black promotion\n";
+        std::string whiteUci = "a7a8";
+        whiteUci += suffix;
+        bool whiteParsed = false;
+        const Move whiteMove = Position::parseUciMove(whiteUci, promotion, &whiteParsed);
+        if (!whiteParsed || whiteMove.promotion != expectedType
+            || Position::moveToUci(whiteMove) != whiteUci) {
+            std::cerr << "FAIL UCI parser did not round-trip White promotion " << suffix << '\n';
+            return 1;
+        }
+
+        std::string blackUci = "a2a1";
+        blackUci += suffix;
+        bool blackParsed = false;
+        const Move blackMove = Position::parseUciMove(blackUci, blackPromotion, &blackParsed);
+        if (!blackParsed || blackMove.promotion != expectedType
+            || Position::moveToUci(blackMove) != blackUci) {
+            std::cerr << "FAIL UCI parser did not round-trip Black promotion " << suffix << '\n';
+            return 1;
+        }
+    }
+    bool uppercasePromotionParsed = false;
+    const Move uppercasePromotion = Position::parseUciMove("a7a8Q", promotion, &uppercasePromotionParsed);
+    if (!uppercasePromotionParsed || uppercasePromotion.promotion != QUEEN + 1
+        || Position::moveToUci(uppercasePromotion) != "a7a8q") {
+        std::cerr << "FAIL UCI parser lost uppercase promotion-suffix support\n";
         return 1;
     }
+    std::cout << "PASS all four UCI promotions round-trip for White and Black\n";
     for (const Move& invalidSquares : {Move{255, 1, 0, 0}, Move{1, 64, 0, 0}, Move{1, 1, 0, 0}}) {
         bool rejected = false;
         try {
