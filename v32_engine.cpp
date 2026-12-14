@@ -147,7 +147,7 @@ struct AttackTables {
                 if (onBoard(kingFile, kingRank)) king[square] |= bit(kingRank * 8 + kingFile);
             }
             for (int side = WHITE; side <= BLACK; ++side) {
-                const int pawnRank = rank + (side == WHITE ? 1 : -1);
+                const int pawnRank = rank + sideSign(side);
                 if (pawnRank < 0 || pawnRank >= 8) continue;
                 for (int df : {-1, 1}) {
                     const int pawnFile = file + df;
@@ -534,7 +534,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
     Bitboard pawns = pieces_[side_][PAWN];
     while (pawns) {
         const int from = popLsb(pawns);
-        const int step = side_ == WHITE ? 8 : -8;
+        const int step = sideSign(side_) * 8;
         const int promotionRank = promotionRankForSide(side_);
         const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
@@ -633,7 +633,7 @@ Position::Undo Position::makeMoveUnchecked(const Move& move, bool trackUndoToken
     epSquare_ = NO_SQUARE;
 
     int capturedSquare = to;
-    if (move.flags & FLAG_EN_PASSANT) capturedSquare = to + (side_ == WHITE ? -8 : 8);
+    if (move.flags & FLAG_EN_PASSANT) capturedSquare = to + enPassantPawnOffset(side_);
     undo.capturedSquare = capturedSquare;
     undo.capturedPiece = board_[capturedSquare];
     if (undo.capturedPiece) removePiece(capturedSquare);
