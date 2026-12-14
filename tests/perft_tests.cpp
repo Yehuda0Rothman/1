@@ -155,10 +155,11 @@ int main() {
             allCastlingRightsBlack, "h8h7", "r3k3/7r/8/8/8/8/8/R3K2R w KQq - 1 2")
         || !checkCastlingRightsAfterMove(
             allCastlingRightsWhite, "a1a8", "R3k2r/8/8/8/8/8/8/4K2R b Kk - 0 1")) {
-        std::cerr << "FAIL castling rights were not cleared for a rook-corner move/capture\\n";
+        std::cerr << "FAIL castling rights were not cleared for a rook-corner move/capture\n";
         return 1;
     }
-    std::cout << "PASS moving/capturing on all rook corners clears only the matching castling rights\\n";expectPerft(engine, "position 3", position3, 4, 43238);
+    std::cout << "PASS moving/capturing on all rook corners clears only the matching castling rights\n";
+    expectPerft(engine, "position 3", position3, 4, 43238);
     expectPerft(engine, "position 4", position4, 3, 9467);
     expectPerft(engine, "position 5", position5, 3, 62379);
     expectPerft(engine, "position 6", position6, 3, 89890);
