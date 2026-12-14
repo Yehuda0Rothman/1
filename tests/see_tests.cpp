@@ -18,8 +18,10 @@ void expectSee(const std::string& label, const std::string& fen,
     }
     const std::string beforeFen = position.fen();
     const std::uint64_t beforeHash = position.hash();
+    const std::uint64_t beforePawnHash = position.pawnHash();
     const int actual = staticExchangeEvaluation(position, move);
-    if (position.fen() != beforeFen || position.hash() != beforeHash) {
+    if (position.fen() != beforeFen || position.hash() != beforeHash
+        || position.pawnHash() != beforePawnHash) {
         std::cerr << "FAIL " << label << ": SEE changed the source position\n";
         std::exit(1);
     }
@@ -35,6 +37,7 @@ int main() {
     Position malformedInput;
     const std::string malformedFen = malformedInput.fen();
     const std::uint64_t malformedHash = malformedInput.hash();
+    const std::uint64_t malformedPawnHash = malformedInput.pawnHash();
     const Move malformedMoves[] = {
         Move{255, 1, 0, 0},
         Move{1, 64, 0, 0},
@@ -49,7 +52,8 @@ int main() {
             return 1;
         }
     }
-    if (malformedInput.fen() != malformedFen || malformedInput.hash() != malformedHash) {
+    if (malformedInput.fen() != malformedFen || malformedInput.hash() != malformedHash
+        || malformedInput.pawnHash() != malformedPawnHash) {
         std::cerr << "FAIL malformed SEE input changed the position\n";
         return 1;
     }
