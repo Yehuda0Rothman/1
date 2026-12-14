@@ -115,7 +115,7 @@ int main() {
     expectPerft(engine, "Kiwipete", kiwipete, 4, 4085603);
 
     const std::string initialBlackCastleFen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
-    const checkBlackCastle = [&](const std::string& uci, const std::string& expectedFen) {
+    const auto checkBlackCastle = [&](const std::string& uci, const std::string& expectedFen) {
         Position blackCastle(initialBlackCastleFen);
         bool parsed = false;
         const Move castleMove = Position::parseUciMove(uci, blackCastle, &parsed);
