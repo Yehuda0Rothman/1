@@ -865,10 +865,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     if (!victimCode) return promotionGain;
 
     // SEE copies only the compact piece bitboards; the real position is never modified.
-    auto pieces = std::array<std::array<Bitboard, PIECE_TYPE_COUNT>, 2>{};
-    for (int side = WHITE; side <= BLACK; ++side)
-        for (int type = PAWN; type <= KING; ++type)
-            pieces[side][type] = position.pieces(side, type);
+    auto pieces = position.pieces_;
     Bitboard occupied = position.occupied();
     const Bitboard fromBit = bit(move.from);
     const Bitboard targetBit = bit(move.to);
