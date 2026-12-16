@@ -226,7 +226,7 @@ int main() {
         bool invalidSuffixParsed = false;
         (void)Position::parseUciMove("a7a8" + invalidSuffix, promotion, &invalidSuffixParsed);
         if (invalidSuffixParsed) {
-            std::cerr << "FAIL UCI parser accepted invalid promotion suffix " << invalidSuffix << '\\n';
+            std::cerr << "FAIL UCI parser accepted invalid promotion suffix " << invalidSuffix << '\n';
             return 1;
         }
     }
