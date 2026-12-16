@@ -222,6 +222,14 @@ int main() {
         std::cerr << "FAIL UCI parser lost uppercase promotion-suffix support\n";
         return 1;
     }
+    for (const std::string& invalidSuffix : {"p", "k", "x"}) {
+        bool invalidSuffixParsed = false;
+        (void)Position::parseUciMove("a7a8" + invalidSuffix, promotion, &invalidSuffixParsed);
+        if (invalidSuffixParsed) {
+            std::cerr << "FAIL UCI parser accepted invalid promotion suffix " << invalidSuffix << '\\n';
+            return 1;
+        }
+    }
     std::cout << "PASS all four UCI promotions round-trip for White and Black\n";
     for (const Move& invalidSquares : {Move{255, 1, 0, 0}, Move{1, 64, 0, 0}, Move{1, 1, 0, 0}}) {
         bool rejected = false;
