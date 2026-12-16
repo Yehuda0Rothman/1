@@ -69,6 +69,12 @@ constexpr std::pair<int, int> slidingDirectionDelta(int direction) {
     return {ROOK_DF[rookDirection], ROOK_DR[rookDirection]};
 }
 constexpr std::array<char, PIECE_TYPE_COUNT> PIECE_CHARS{'p', 'n', 'b', 'r', 'q', 'k'};
+
+int pieceTypeFromChar(char c) {
+    const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto found = std::find(PIECE_CHARS.begin(), PIECE_CHARS.end(), lower);
+    return found == PIECE_CHARS.end() ? -1 : static_cast<int>(found - PIECE_CHARS.begin());
+}
 constexpr std::string_view START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 struct ZobristKeys {
@@ -230,11 +236,8 @@ Bitboard slidingAttacks(int square, Bitboard occupied, bool diagonal, bool ortho
 }
 
 int promotionType(char c) {
-    const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    const auto firstPromotion = PIECE_CHARS.begin() + KNIGHT;
-    const auto endPromotions = PIECE_CHARS.begin() + QUEEN + 1;
-    const auto found = std::find(firstPromotion, endPromotions, lower);
-    return found == endPromotions ? 0 : static_cast<int>(found - PIECE_CHARS.begin()) + 1;
+    const int type = pieceTypeFromChar(c);
+    return type >= KNIGHT && type <= QUEEN ? type + 1 : 0;
 }
 
 bool parseInt(std::string_view text, int& value) {
@@ -433,11 +436,9 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
             continue;
         }
         previousWasDigit = false;
-        const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        const auto found = std::find(PIECE_CHARS.begin(), PIECE_CHARS.end(), lower);
-        if (found == PIECE_CHARS.end() || file >= 8)
+        const int type = pieceTypeFromChar(c);
+        if (type < PAWN || type > KING || file >= 8)
             return fail("Invalid FEN piece placement");
-        const int type = static_cast<int>(found - PIECE_CHARS.begin());
         const int side = std::isupper(static_cast<unsigned char>(c)) ? WHITE : BLACK;
         addPiece(rank * 8 + file, pieceCode(side, type));
         ++file;
