@@ -89,6 +89,17 @@ int main() {
     expectSee("capture promotion", "7r/6P1/6k1/8/8/8/8/7K w - - 0 1", "g7h8q", 1350);
     expectSee("Black capture promotion", "4k3/8/8/8/8/8/6p1/4K2R b - - 0 1", "g2h1q", 1350);
 
+    const std::string whiteQuietPromotionFen = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1";
+    const std::string blackQuietPromotionFen = "4k3/8/8/8/8/8/p7/4K3 b - - 0 1";
+    expectSee("White quiet queen promotion gain", whiteQuietPromotionFen, "a7a8q", 850);
+    expectSee("White quiet rook promotion gain", whiteQuietPromotionFen, "a7a8r", 400);
+    expectSee("White quiet bishop promotion gain", whiteQuietPromotionFen, "a7a8b", 235);
+    expectSee("White quiet knight promotion gain", whiteQuietPromotionFen, "a7a8n", 220);
+    expectSee("Black quiet queen promotion gain", blackQuietPromotionFen, "a2a1q", 850);
+    expectSee("Black quiet rook promotion gain", blackQuietPromotionFen, "a2a1r", 400);
+    expectSee("Black quiet bishop promotion gain", blackQuietPromotionFen, "a2a1b", 235);
+    expectSee("Black quiet knight promotion gain", blackQuietPromotionFen, "a2a1n", 220);
+
     Position stalemate("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
     Engine engine(2);
     SearchLimits limits;
