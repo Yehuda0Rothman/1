@@ -114,7 +114,7 @@ constexpr int relativeRankForSide(int rank, int side) {
 }
 inline int pieceCode(int side, int type) { return side * PIECE_TYPE_COUNT + type + 1; }
 constexpr int enPassantTargetRank(int side) { return side == WHITE ? 5 : 2; }
-constexpr int enPassantPawnOffset(int side) { return side == WHITE ? -8 : 8; }
+constexpr int enPassantPawnOffset(int side) { return -sideSign(side) * 8; }
 constexpr int promotionRankForSide(int side) { return side == WHITE ? 7 : 0; }
 inline int codeSide(int code) { return (code - 1) / PIECE_TYPE_COUNT; }
 inline int codeType(int code) { return (code - 1) % PIECE_TYPE_COUNT; }
