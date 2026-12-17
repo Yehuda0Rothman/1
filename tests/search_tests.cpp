@@ -33,10 +33,42 @@ struct EngineTestAccess {
     static int staticEvaluation(Engine& engine, const Position& position) {
         return engine.evaluate(position);
     }
+    static void updateHistoryValue(std::int16_t& value, int bonus) {
+        Engine::updateHistoryValue(value, bonus);
+    }
+    static void seedCorrectionHistory(Engine& engine, const Position& position, std::int16_t value) {
+        engine.preparePawnHistory(position);
+        engine.correctionHistory_[position.sideToMove()][position.pawnHash() & Engine::PAWN_HISTORY_MASK] = value;
+    }
+    static void updateCorrectionHistory(Engine& engine, const Position& position,
+                                        int rawEvaluation, int searchScore, int depth) {
+        engine.updateCorrectionHistory(position, rawEvaluation, searchScore, depth);
+    }
+    static int correctionHistoryValue(const Engine& engine, const Position& position) {
+        return engine.correctionHistory_[position.sideToMove()][position.pawnHash() & Engine::PAWN_HISTORY_MASK];
+    }
 };
 } // namespace v32
 
 int main() {
+    std::int16_t historyBonusValue = 1000;
+    EngineTestAccess::updateHistoryValue(historyBonusValue, 200);
+    std::int16_t historyMalusValue = 1000;
+    EngineTestAccess::updateHistoryValue(historyMalusValue, -200);
+    if (historyBonusValue != 1188 || historyMalusValue != 788) {
+        std::cerr << "FAIL gravity update changed the ordinary history values\\n";
+        return 1;
+    }
+    Engine correctionEngine(1);
+    Position correctionPosition;
+    EngineTestAccess::seedCorrectionHistory(correctionEngine, correctionPosition, 1000);
+    EngineTestAccess::updateCorrectionHistory(correctionEngine, correctionPosition, 0, 320, 10);
+    if (EngineTestAccess::correctionHistoryValue(correctionEngine, correctionPosition) != 1002) {
+        std::cerr << "FAIL gravity update changed the correction-history value\\n";
+        return 1;
+    }
+    std::cout << "PASS shared gravity update preserves history and correction-history values\\n";
+
     if (!EngineTestAccess::classifiesAsUpper(99, 100, 200)
         || !EngineTestAccess::classifiesAsUpper(100, 100, 200)
         || !EngineTestAccess::classifiesAsLower(201, 100, 200)
