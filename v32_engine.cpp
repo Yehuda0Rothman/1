@@ -15,6 +15,7 @@ namespace v32 {
 namespace {
 
 constexpr std::array<int, PIECE_TYPE_COUNT> VALUE{100, 320, 335, 500, 950, 0};
+constexpr int promotionMaterialGain(int promotedType) { return VALUE[promotedType] - VALUE[PAWN]; }
 constexpr std::uint8_t FLAG_CAPTURE = 1;
 constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
@@ -865,7 +866,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     }
 
     const int promotionTypeValue = promotion ? static_cast<int>(move.promotion) - 1 : movingType;
-    const int promotionGain = move.promotion ? VALUE[promotionTypeValue] - VALUE[PAWN] : 0;
+    const int promotionGain = move.promotion ? promotionMaterialGain(promotionTypeValue) : 0;
     if (!victimCode) return promotionGain;
 
     // SEE copies only the compact piece bitboards; the real position is never modified.
@@ -912,7 +913,7 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
         // A pawn reaching the last rank becomes a queen in the exchange sequence.
         const bool promotes = attackerType == PAWN && rankOf(move.to) == promotionRankForSide(side);
         const int placedType = promotes ? QUEEN : attackerType;
-        const int extraPromotionGain = promotes ? VALUE[QUEEN] - VALUE[PAWN] : 0;
+        const int extraPromotionGain = promotes ? promotionMaterialGain(QUEEN) : 0;
         ++depth;
         gain[depth] = VALUE[occupantType] + extraPromotionGain - gain[depth - 1];
 
