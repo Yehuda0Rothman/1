@@ -56,7 +56,7 @@ int main() {
     std::int16_t historyMalusValue = 1000;
     EngineTestAccess::updateHistoryValue(historyMalusValue, -200);
     if (historyBonusValue != 1188 || historyMalusValue != 788) {
-        std::cerr << "FAIL gravity update changed the ordinary history values\\n";
+        std::cerr << "FAIL gravity update changed the ordinary history values\n";
         return 1;
     }
     Engine correctionEngine(1);
@@ -64,10 +64,10 @@ int main() {
     EngineTestAccess::seedCorrectionHistory(correctionEngine, correctionPosition, 1000);
     EngineTestAccess::updateCorrectionHistory(correctionEngine, correctionPosition, 0, 320, 10);
     if (EngineTestAccess::correctionHistoryValue(correctionEngine, correctionPosition) != 1002) {
-        std::cerr << "FAIL gravity update changed the correction-history value\\n";
+        std::cerr << "FAIL gravity update changed the correction-history value\n";
         return 1;
     }
-    std::cout << "PASS shared gravity update preserves history and correction-history values\\n";
+    std::cout << "PASS shared gravity update preserves history and correction-history values\n";
 
     if (!EngineTestAccess::classifiesAsUpper(99, 100, 200)
         || !EngineTestAccess::classifiesAsUpper(100, 100, 200)
