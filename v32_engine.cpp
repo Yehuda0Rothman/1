@@ -105,6 +105,7 @@ struct ZobristKeys {
 const ZobristKeys Z{};
 
 inline Bitboard bit(int square) { return 1ULL << square; }
+constexpr int squareOf(int file, int rank) { return rank * 8 + file; }
 inline int fileOf(int square) { return square & 7; }
 inline int rankOf(int square) { return square >> 3; }
 constexpr int sideSign(int side) { return side == WHITE ? 1 : -1; }
@@ -169,7 +170,7 @@ std::string squareName(int square) {
 
 int parseSquare(std::string_view value) {
     if (value.size() != 2 || value[0] < 'a' || value[0] > 'h' || value[1] < '1' || value[1] > '8') return NO_SQUARE;
-    return (value[1] - '1') * 8 + (value[0] - 'a');
+    return squareOf(value[0] - 'a', value[1] - '1');
 }
 
 struct AttackTables {
@@ -444,7 +445,7 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         if (type < PAWN || type > KING || file >= 8)
             return fail("Invalid FEN piece placement");
         const int side = std::isupper(static_cast<unsigned char>(c)) ? WHITE : BLACK;
-        addPiece(rank * 8 + file, pieceCode(side, type));
+        addPiece(squareOf(file, rank), pieceCode(side, type));
         ++file;
     }
     if (rank != 0 || file != 8)
@@ -498,7 +499,7 @@ std::string Position::fen() const {
     for (int rank = 7; rank >= 0; --rank) {
         int empty = 0;
         for (int file = 0; file < 8; ++file) {
-            const int code = board_[rank * 8 + file];
+            const int code = board_[squareOf(file, rank)];
             if (!code) { ++empty; continue; }
             if (empty) { out << empty; empty = 0; }
             char c = PIECE_CHARS[codeType(code)];
