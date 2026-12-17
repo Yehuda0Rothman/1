@@ -135,6 +135,10 @@ inline int capturedPieceCode(int sideToMove, int targetPiece, const Move& move) 
     return (move.flags & FLAG_EN_PASSANT) ? pieceCode(sideToMove ^ 1, PAWN) : targetPiece;
 }
 
+inline bool isCaptureTargetDefended(const Position& position, const Move& move) {
+    return position.isSquareAttacked(move.to, position.sideToMove() ^ 1);
+}
+
 std::uint64_t nextUndoToken(std::uint64_t previous, std::uint64_t hash,
                             int epSquare, int halfmove, int fullmove,
                             std::uint8_t nullMoveDepth) {
@@ -1209,7 +1213,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
 void Engine::updateCaptureHistory(const Position& position, const Move& move, int bonus) {
     const int movingPiece = position.board_[move.from];
     const int victimPiece = capturedPieceCode(position.side_, position.board_[move.to], move);
-    const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
+    const bool attacked = isCaptureTargetDefended(position, move);
     updateHistoryValue(captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimPiece)], bonus);
 }
 
@@ -1242,7 +1246,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     }
     if (victimCode) {
         const int see = staticExchangeEvaluation(position, move);
-        const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
+        const bool attacked = isCaptureTargetDefended(position, move);
         const int captureHistory = captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)];
         // The learned move prior cannot promote a losing capture above quiet moves.
         return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
