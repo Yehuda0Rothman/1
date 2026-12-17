@@ -16,6 +16,9 @@ namespace {
 
 constexpr std::array<int, PIECE_TYPE_COUNT> VALUE{100, 320, 335, 500, 950, 0};
 constexpr int promotionMaterialGain(int promotedType) { return VALUE[promotedType] - VALUE[PAWN]; }
+constexpr int historyGravityUpdate(int current, int bonus, int divisor) {
+    return current + bonus - current * std::abs(bonus) / divisor;
+}
 constexpr std::uint8_t FLAG_CAPTURE = 1;
 constexpr std::uint8_t FLAG_EN_PASSANT = 2;
 constexpr std::uint8_t FLAG_CASTLE = 4;
@@ -1137,10 +1140,7 @@ int Engine::evaluate(const Position& position) const {
 
 void Engine::updateHistoryValue(std::int16_t& value, int bonus) {
     // Callers bound bonuses to [-2048, 4096]; the gravity formula keeps values within this limit.
-    constexpr int limit = 16000;
-    const int current = value;
-    const int next = current + bonus - current * std::abs(bonus) / limit;
-    value = static_cast<std::int16_t>(next);
+    value = static_cast<std::int16_t>(historyGravityUpdate(value, bonus, 16000));
 }
 
 int Engine::continuationContext(bool previousInCheck, bool previousCapture) {
@@ -1174,9 +1174,7 @@ void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation
     const int bonus = std::clamp(difference * depth / 32, -64, 64);
     std::int16_t& value = correctionHistory_[position.side_][index];
     // The bounded bonus and gravity update preserve the correction-history range.
-    const int updated = static_cast<int>(value) + bonus
-                      - static_cast<int>(value) * std::abs(bonus) / 1024;
-    value = static_cast<std::int16_t>(updated);
+    value = static_cast<std::int16_t>(historyGravityUpdate(value, bonus, 1024));
 }
 
 // These private helpers receive generated search moves; external move validation stays at Position's public API.
